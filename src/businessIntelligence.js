@@ -1,7 +1,7 @@
-import { monthlySummary } from "./analytics.js";
+import { inReportMonth, monthlySummary } from "./analytics.js";
 import { productionRecipe, savePlan } from "./planning.js";
 import { localDay } from "./dateUtils.js";
-import { linkedPaymentTotal } from "./paymentLedger.js";
+import { linkedPaymentTotal, orderPaid } from "./paymentLedger.js";
 
 const number = (value) => Math.max(0, Number(value) || 0);
 
@@ -118,27 +118,21 @@ export function financialCenter(data, month) {
       return { ...row, net, runningCash };
     });
   const paymentEntries = data.payments || [];
-  const balanceFor = (id, type, total) =>
-    Math.max(
-      0,
-      number(total) - linkedPaymentTotal(paymentEntries, `${type}Id`, id),
-    );
+  const openOrderBalances = (data.orders || [])
+    .filter((order) => order.status === "open")
+    .map((order) => ({
+      date: order.pickupDate,
+      name: order.customer || order.recipeName || "Customer order",
+      amount: Math.max(0, number(order.total) - orderPaid(data, order)),
+    }));
   const upcomingCollections = [
-    ...(data.orders || [])
-      .filter(
-        (order) => order.status !== "cancelled" && order.status !== "completed",
-      )
-      .map((order) => ({
-        date: order.pickupDate,
-        name: order.customer || order.recipeName || "Customer order",
-        amount: balanceFor(order.id, "order", order.total),
-      })),
+    ...openOrderBalances,
     ...(data.sales || [])
       .filter((sale) => ["unpaid", "partial"].includes(sale.paymentStatus))
       .map((sale) => ({
         date: sale.dueDate || sale.date,
         name: sale.customer || sale.recipeName || "Direct sale",
-        amount: balanceFor(sale.id, "sale", sale.total),
+        amount: Math.max(0, number(sale.total) - linkedPaymentTotal(paymentEntries, "saleId", sale.id)),
       })),
   ]
     .filter((entry) => entry.amount > 0)
@@ -150,17 +144,9 @@ export function financialCenter(data, month) {
     ...summary,
     cashIn,
     outstanding:
-      (data.orders || [])
-        .filter(
-          (order) =>
-            order.status !== "cancelled" &&
-            order.status !== "completed" &&
-            order.pickupDate?.startsWith(month),
-        )
-        .reduce((sum, order) => {
-          const paid = linkedPaymentTotal(data.payments, "orderId", order.id);
-          return sum + Math.max(0, number(order.total) - paid);
-        }, 0) +
+      openOrderBalances
+        .filter((entry) => inReportMonth(entry, month))
+        .reduce((sum, entry) => sum + entry.amount, 0) +
       summary.sales
         .filter(
           (sale) =>

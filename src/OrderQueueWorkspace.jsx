@@ -336,11 +336,25 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
         )}
         <dt>Order total</dt>
         <dd>{money(o.total)}</dd>
-        <dt>Received</dt>
-        <dd>{money(paid)}</dd>
-        <dt>Balance due</dt>
-        <dd>{money(o.total - paid)}</dd>
+        <dt>{o.status === "cancelled" ? "Refundable amount" : "Received"}</dt>
+        <dd>{money(Math.max(0, paid))}</dd>
+        {o.status === "open" && (
+          <>
+            <dt>Balance due</dt>
+            <dd>{money(Math.max(0, o.total - paid))}</dd>
+          </>
+        )}
       </dl>
+      {o.status === "cancelled" && (
+        <div className="planning-actions">
+          <button
+            className="secondary"
+            onClick={() => navigate("Payments", { orderId: o.id })}
+          >
+            {paid > 0.005 ? "Record a refund" : "View payment history"}
+          </button>
+        </div>
+      )}
       {o.status === "open" && (
         <>
           <div className="planning-actions order-card-actions">
@@ -438,7 +452,7 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
               onClick={() => {
                 if (
                   confirm(
-                    "Cancel this order and remove pending tasks? Completed stock stays available. Reconcile any deposit refund separately; payment history is retained.",
+                    "Cancel this order and remove pending tasks? Completed stock stays available. You can record a refund from the cancelled order.",
                   )
                 )
                   act(() => updateOrder(data, o.id, "cancel"));

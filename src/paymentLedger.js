@@ -15,13 +15,37 @@ export function linkedPaymentTotal(payments, field, id) {
     .reduce((total, payment) => total + paymentEffect(payment), 0);
 }
 
-export function orderPaid(data, order) {
+export function orderPaymentBalance(data, order) {
   const entries = (data.payments || []).filter(
     (payment) => payment.orderId === order.id,
   );
-  return entries.length
-    ? entries.reduce((total, payment) => total + paymentEffect(payment), 0)
-    : amount(order.paid);
+  const opening = amount(order.paymentOpeningBalance ?? (entries.length ? 0 : order.paid));
+  const recorded = entries.reduce((total, payment) => total + paymentEffect(payment), 0);
+  return { opening, paid: opening + recorded };
+}
+
+export function orderPaid(data, order) {
+  return orderPaymentBalance(data, order).paid;
+}
+
+export function appendOrderPayment(data, order, payment) {
+  const { opening, paid } = orderPaymentBalance(data, order);
+  return {
+    ...data,
+    payments: [...(data.payments || []), payment],
+    orders: data.orders.map((entry) =>
+      entry.id === order.id
+        ? { ...entry, ...(opening && { paymentOpeningBalance: opening }), paid: paid + paymentEffect(payment) }
+        : entry,
+    ),
+  };
+}
+
+function checkRemovalBalance(paid, total, payment) {
+  if (payment.kind !== "refund" && paid < -0.005)
+    throw Error("Remove the related refund before removing this payment.");
+  if (payment.kind === "refund" && Number.isFinite(Number(total)) && paid > Number(total) + 0.005)
+    throw Error("Remove the replacement payment before removing this refund.");
 }
 
 export function directSalePaid(data, sale) {
@@ -49,16 +73,20 @@ export function removePaymentEntry(data, paymentId) {
   let sales = data.sales || [];
 
   if (payment.orderId) {
-    const paid = linkedPaymentTotal(payments, "orderId", payment.orderId);
-    orders = orders.map((order) =>
-      order.id === payment.orderId ? { ...order, paid } : order,
-    );
+    orders = orders.map((order) => {
+      if (order.id !== payment.orderId) return order;
+      const { opening } = orderPaymentBalance(data, order);
+      const paid = opening + linkedPaymentTotal(payments, "orderId", payment.orderId);
+      checkRemovalBalance(paid, order.total, payment);
+      return { ...order, ...(opening && { paymentOpeningBalance: opening }), paid };
+    });
   }
 
   if (payment.saleId) {
     const paid = linkedPaymentTotal(payments, "saleId", payment.saleId);
     sales = sales.map((sale) => {
       if (sale.id !== payment.saleId) return sale;
+      checkRemovalBalance(paid, sale.total, payment);
       const complete = paid >= amount(sale.total) - 0.005;
       const next = {
         ...sale,

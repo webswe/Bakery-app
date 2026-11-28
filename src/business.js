@@ -11,7 +11,7 @@ import { consumeLots } from "./inventoryLots.js";
 import { allocateDocumentNumber } from "./documentOps.js";
 import { consumeProductLots } from "./productLots.js";
 import { localDay } from "./dateUtils.js";
-import { orderPaid } from "./paymentLedger.js";
+import { appendOrderPayment, orderPaid } from "./paymentLedger.js";
 export const checklistSteps = ["Bake", "Chill", "Decorate", "Pack"];
 const positive = (v, label, zero = false) => {
   const n = Number(v);
@@ -142,23 +142,16 @@ export function updateOrder(data, id, action, input = {}) {
     if (paid > o.total) throw Error("Payment exceeds order total.");
     const current = orderPaid(data, o);
     const adjustment = paid - current;
-    if (Math.abs(adjustment) > 0.005)
-      next = {
-        ...data,
-        payments: [
-          ...(data.payments || []),
-          {
-            id: crypto.randomUUID(),
-            orderId: id,
-            date: localDate(),
-            amount: Math.abs(adjustment),
-            kind: adjustment < 0 ? "refund" : "payment",
-            method: "Legacy order adjustment",
-            note: "Adjusted from the order card",
-          },
-        ],
-      };
-    patch = { paid };
+    if (Math.abs(adjustment) <= 0.005) return data;
+    return appendOrderPayment(data, o, {
+      id: crypto.randomUUID(),
+      orderId: id,
+      date: localDate(),
+      amount: Math.abs(adjustment),
+      kind: adjustment < 0 ? "refund" : "payment",
+      method: "Legacy order adjustment",
+      note: "Adjusted from the order card",
+    });
   } else if (action === "reschedule") {
     const pickupDate = validDate(input.pickupDate);
     if (pickupDate === o.pickupDate) return data;

@@ -307,3 +307,16 @@ test("cash reserve progress uses the month-specific closing position", () => {
   assert.equal(october.cashPosition, 100);
   assert.equal(october.progress.reserve, 100);
 });
+
+test("collections respect older deposits and exclude closed orders", () => {
+  const data = base();
+  data.orders.push(
+    { id: "legacy", status: "open", customer: "Ana", total: 60, paid: 15, pickupDate: "2026-11-30" },
+    { id: "closed", status: "fulfilled", customer: "Ben", total: 40, paid: 30, pickupDate: "2026-11-28" },
+    { id: "cancelled", status: "cancelled", customer: "Cleo", total: 30, paid: 10, pickupDate: "2026-11-29" },
+  );
+  const summary = financialCenter(data, "2026-11");
+  assert.equal(summary.outstanding, 45);
+  assert.equal(summary.cashIn, 0);
+  assert.deepEqual(summary.upcomingCollections.map((entry) => entry.name), ["Ana"]);
+});

@@ -3,6 +3,7 @@ import { purchaseTax, saleRevenue } from "./taxation.js";
 import { validDate } from "./business.js";
 import { localDay } from "./dateUtils.js";
 import {
+  appendOrderPayment,
   directSalePaid,
   orderPaid,
   removePaymentEntry,
@@ -19,14 +20,15 @@ const number = (value, label, zero = false) => {
 
 export function recordPayment(data, orderId, input) {
   const order = data.orders.find((o) => o.id === orderId);
-  if (!order || order.status === "cancelled")
-    throw Error("Order is unavailable.");
-  const amount = number(input.amount, "payment amount");
+  if (!order) throw Error("Order is unavailable.");
   const kind = input.kind === "refund" ? "refund" : "payment";
+  if (order.status === "cancelled" && kind !== "refund")
+    throw Error("Cancelled orders only accept refunds.");
+  const amount = number(input.amount, "payment amount");
   const current = orderPaid(data, order);
   const nextPaid = current + (kind === "refund" ? -amount : amount);
   if (nextPaid < -0.005) throw Error("Refund exceeds payments received.");
-  if (nextPaid > order.total + 0.005)
+  if (kind !== "refund" && nextPaid > order.total + 0.005)
     throw Error("Payment exceeds order total.");
   const payment = {
     id: crypto.randomUUID(),
@@ -37,13 +39,7 @@ export function recordPayment(data, orderId, input) {
     method: input.method || "Cash",
     note: input.note?.trim() || "",
   };
-  return {
-    ...data,
-    payments: [...(data.payments || []), payment],
-    orders: data.orders.map((o) =>
-      o.id === orderId ? { ...o, paid: nextPaid } : o,
-    ),
-  };
+  return appendOrderPayment(data, order, payment);
 }
 
 export function recordDirectSalePayment(data, saleId, input) {
@@ -69,29 +65,25 @@ export function recordDirectSalePayment(data, saleId, input) {
     method: input.method || "Cash",
     note: input.note?.trim() || "",
   };
+  const updated = {
+    ...sale,
+    amountPaid: nextPaid,
+    paymentStatus: complete ? "paid" : nextPaid > 0 ? "partial" : "unpaid",
+    payment:
+      kind === "adjustment"
+        ? "Balance adjustment"
+        : complete
+          ? input.method || "Payment recorded"
+          : nextPaid > 0
+            ? "Partial"
+            : "Unpaid",
+  };
+  if (complete) updated.paidAt = new Date().toISOString();
+  else delete updated.paidAt;
   return {
     ...data,
     payments: [...(data.payments || []), payment],
-    sales: data.sales.map((entry) =>
-      entry.id === saleId
-        ? {
-            ...entry,
-            amountPaid: nextPaid,
-            paymentStatus: complete
-              ? "paid"
-              : nextPaid > 0
-                ? "partial"
-                : "unpaid",
-            payment:
-              kind === "adjustment"
-                ? "Balance adjustment"
-                : complete
-                  ? input.method || "Payment recorded"
-                  : "Partial",
-            ...(complete ? { paidAt: new Date().toISOString() } : {}),
-          }
-        : entry,
-    ),
+    sales: data.sales.map((entry) => entry.id === saleId ? updated : entry),
   };
 }
 
