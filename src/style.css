@@ -4757,7 +4757,7 @@ nav button {
   background: #fff;
   box-shadow: 0 18px 45px rgba(31, 54, 62, 0.18);
 }
-.quick-search-results > button {
+.quick-search-results [role="option"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4770,8 +4770,9 @@ nav button {
   color: #294753;
   text-align: left;
 }
-.quick-search-results > button:hover,
-.quick-search-results > button:focus {
+.quick-search-results [role="option"]:hover,
+.quick-search-results [role="option"]:focus,
+.quick-search-results [role="option"][aria-selected="true"] {
   background: #edf5f2;
 }
 .quick-search-results span {
@@ -6194,7 +6195,7 @@ button.secondary {
   color: var(--app-accent);
   font-size: 10px;
 }
-.quick-search-results > button.active {
+.quick-search-results [role="option"].active {
   background: var(--app-soft);
 }
 .bulk-action-bar {

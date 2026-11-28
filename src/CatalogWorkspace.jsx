@@ -10,6 +10,10 @@ import { recipeRemovalStatus } from "./bakeryOperations.js";
 import { purchaseMode, purchaseTax } from "./taxation.js";
 import { recipeCostDetails, recipeSaleDetails } from "./recipePricing.js";
 import { money } from "./uiFormatters.js";
+import {
+  readOptionalStorage,
+  writeOptionalStorage,
+} from "./optionalWorkspaceStorage.js";
 
 function CatalogWorkspace({
   data,
@@ -22,20 +26,21 @@ function CatalogWorkspace({
 }) {
   const storageKey = `bakery-ledger-catalog-${page.toLocaleLowerCase().replaceAll(" ", "-")}`;
   const [query, setQuery] = useState(
-    () => localStorage.getItem(`${storageKey}-query`) || "",
+    () => readOptionalStorage(localStorage, `${storageKey}-query`) || "",
   );
-  const [sort, setSort] = useState(
-    () => localStorage.getItem(`${storageKey}-sort`) || "name",
-  );
+  const [sort, setSort] = useState(() => {
+    const saved = readOptionalStorage(localStorage, `${storageKey}-sort`);
+    return saved === "price" || (saved === "stock" && page !== "Recipes")
+      ? saved
+      : "name";
+  });
   const [selected, setSelected] = useState([]);
-  useEffect(
-    () => localStorage.setItem(`${storageKey}-query`, query),
-    [query, storageKey],
-  );
-  useEffect(
-    () => localStorage.setItem(`${storageKey}-sort`, sort),
-    [sort, storageKey],
-  );
+  useEffect(() => {
+    writeOptionalStorage(localStorage, `${storageKey}-query`, query);
+  }, [query, storageKey]);
+  useEffect(() => {
+    writeOptionalStorage(localStorage, `${storageKey}-sort`, sort);
+  }, [sort, storageKey]);
   const deferredQuery = useDeferredValue(query).toLocaleLowerCase();
   const rows = useMemo(
     () =>
@@ -51,14 +56,18 @@ function CatalogWorkspace({
           ),
     [data.items, data.recipes, deferredQuery, page],
   );
-  const sortedRows = [...rows].sort((a, b) =>
-    sort === "price"
-      ? page === "Recipes"
-        ? recipeSaleDetails(b).salePrice - recipeSaleDetails(a).salePrice
-        : Number(b.price || 0) - Number(a.price || 0)
-      : sort === "stock"
-        ? Number(b.stock || 0) - Number(a.stock || 0)
-        : a.name.localeCompare(b.name),
+  const sortedRows = useMemo(
+    () =>
+      [...rows].sort((a, b) =>
+        sort === "price"
+          ? page === "Recipes"
+            ? recipeSaleDetails(b).salePrice - recipeSaleDetails(a).salePrice
+            : Number(b.price || 0) - Number(a.price || 0)
+          : sort === "stock"
+            ? Number(b.stock || 0) - Number(a.stock || 0)
+            : a.name.localeCompare(b.name),
+      ),
+    [rows, page, sort],
   );
   const toggle = (id) =>
     setSelected((current) =>
@@ -85,7 +94,7 @@ function CatalogWorkspace({
           >
             <option value="name">Name A–Z</option>
             <option value="price">Highest price</option>
-            <option value="stock">Most on hand</option>
+            {page !== "Recipes" && <option value="stock">Most on hand</option>}
           </select>
           <div className="search">
             <Search size={16} />

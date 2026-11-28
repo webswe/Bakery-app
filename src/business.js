@@ -27,6 +27,21 @@ export function validDate(value) {
     throw Error("Choose a valid date.");
   return value;
 }
+function moveOrderProduction(plans, order, pickupDate) {
+  const shift = Date.parse(pickupDate) - Date.parse(order.pickupDate);
+  return plans.map((plan) => {
+    if (plan.orderId !== order.id || plan.status !== "planned") return plan;
+    const adjusted = new Date(Date.parse(plan.date) + shift);
+    const day = Number.isFinite(adjusted.getTime())
+      ? adjusted.toISOString().split("T")[0]
+      : "";
+    return {
+      ...plan,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : pickupDate,
+    };
+  });
+}
+
 export function createOrder(data, input) {
   const quote = data.quotes.find((q) => q.id === input.quoteId);
   if (!quote) throw Error("Choose a saved quote.");
@@ -146,18 +161,14 @@ export function updateOrder(data, id, action, input = {}) {
     patch = { paid };
   } else if (action === "reschedule") {
     const pickupDate = validDate(input.pickupDate);
-    patch = {
-      pickupDate,
-      ...(pickupDate !== o.pickupDate && o.pickupSlotId
-        ? { pickupSlotId: "" }
-        : {}),
-    };
+    if (pickupDate === o.pickupDate) return data;
+    patch = { pickupDate, ...(o.pickupSlotId && { pickupSlotId: "" }) };
     next = {
       ...data,
-      productionPlans: data.productionPlans.map((p) =>
-        p.orderId === id && p.status === "planned"
-          ? { ...p, date: pickupDate }
-          : p,
+      productionPlans: moveOrderProduction(
+        data.productionPlans || [],
+        o,
+        pickupDate,
       ),
     };
   } else if (action === "cancel") {

@@ -422,9 +422,11 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
                   onChange={(e) => setDay(e.target.value)}
                 />
               </label>
-              {pickupSlot && day !== o.pickupDate && (
+              {day && day !== o.pickupDate && (
                 <p className="hint">
-                  Changing the pickup date clears the current time window.
+                  Pending production moves by the same number of days.
+                  {pickupSlot &&
+                    " Choose a new pickup window after rescheduling."}
                 </p>
               )}
               <button className="secondary" disabled={day === o.pickupDate}>

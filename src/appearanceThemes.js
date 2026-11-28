@@ -52,10 +52,12 @@ export const appearanceThemes = [
 export const defaultAppearance = {
   themeId: "evergreen",
   density: "comfortable",
+  textSize: "standard",
   showTips: true,
 };
 
-export function resolveAppearance(value = {}) {
+export function resolveAppearance(saved) {
+  const value = saved || {};
   const legacy = appearanceThemes.find(
     (theme) => theme.accent === value.accent,
   );
@@ -63,5 +65,11 @@ export function resolveAppearance(value = {}) {
     appearanceThemes.find((item) => item.id === value.themeId) ||
     legacy ||
     appearanceThemes[0];
-  return { ...defaultAppearance, ...value, themeId: theme.id, theme };
+  return {
+    ...defaultAppearance,
+    ...value,
+    themeId: theme.id,
+    textSize: value.textSize === "large" ? "large" : "standard",
+    theme,
+  };
 }
