@@ -20,9 +20,17 @@ const quantity = (value) =>
         maximumFractionDigits: 1,
       }).format(value);
 
-export default function PricingDeskWorkspace({ data, save, navigate, initialRecipeId }) {
+export default function PricingDeskWorkspace({
+  data,
+  save,
+  navigate,
+  initialRecipeId,
+}) {
   const [recipeId, setRecipeId] = useState(
-    () => data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id || data.recipes[0]?.id || "",
+    () =>
+      data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id ||
+      data.recipes[0]?.id ||
+      "",
   );
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const [form, setForm] = useState(() => pricingDeskDefaults(data, recipeId));

@@ -298,14 +298,19 @@ function QuoteStudio({ data, act, navigate, context }) {
   const initialCustomer = data.customers?.find(
     (customer) => customer.id === context.customerId,
   );
-  const initialRecipe = data.recipes.find((recipe) => recipe.id === context.recipeId);
+  const initialRecipe = data.recipes.find(
+    (recipe) => recipe.id === context.recipeId,
+  );
   const request = {
     ...(initialRecipe && {
       recipeId: initialRecipe.id,
       portions: context.portions || 1,
     }),
     ...(context.day && { requestedPickupDate: context.day }),
-    ...(initialCustomer && { customer: initialCustomer.name, customerId: initialCustomer.id }),
+    ...(initialCustomer && {
+      customer: initialCustomer.name,
+      customerId: initialCustomer.id,
+    }),
   };
   const empty = () => ({
     recipeId: data.recipes[0]?.id || "",
@@ -321,11 +326,21 @@ function QuoteStudio({ data, act, navigate, context }) {
     notes: "",
     date: localDate(),
   });
-  const [storedDraft] = useState(() => readWorkspaceDraft(localStorage, draftKey));
-  const [pendingRequest, setPendingRequest] = useState(
-    () => Boolean(storedDraft && Object.entries(request).some(([key, value]) => String(storedDraft[key] ?? "") !== String(value))),
+  const [storedDraft] = useState(() =>
+    readWorkspaceDraft(localStorage, draftKey),
   );
-  const [form, setForm] = useState(() => ({ ...empty(), ...(storedDraft || request) })),
+  const [pendingRequest, setPendingRequest] = useState(() =>
+    Boolean(
+      storedDraft &&
+      Object.entries(request).some(
+        ([key, value]) => String(storedDraft[key] ?? "") !== String(value),
+      ),
+    ),
+  );
+  const [form, setForm] = useState(() => ({
+      ...empty(),
+      ...(storedDraft || request),
+    })),
     [editing, setEditing] = useState(null),
     [notice, setNotice] = useState(""),
     [draftSaved, setDraftSaved] = useState(null),
@@ -381,14 +396,19 @@ function QuoteStudio({ data, act, navigate, context }) {
             )}
             {pendingRequest && !editing && (
               <div className="conversion-box">
-                <p>Your existing draft is open. Starting this quote will replace it.</p>
+                <p>
+                  Your existing draft is open. Starting this quote will replace
+                  it.
+                </p>
                 <p className="hint">
                   {[
                     initialRecipe?.name,
                     context.portions && `${context.portions} portions`,
                     context.day && `pickup ${context.day}`,
                     initialCustomer?.name,
-                  ].filter(Boolean).join(" · ")}
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
                 <div className="planning-actions">
                   <button
@@ -400,9 +420,16 @@ function QuoteStudio({ data, act, navigate, context }) {
                       setNotice("");
                     }}
                   >
-                    Start quote for {initialRecipe?.name || initialCustomer?.name || "this request"}
+                    Start quote for{" "}
+                    {initialRecipe?.name ||
+                      initialCustomer?.name ||
+                      "this request"}
                   </button>
-                  <button type="button" className="text-button" onClick={() => setPendingRequest(false)}>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => setPendingRequest(false)}
+                  >
                     Keep current draft
                   </button>
                 </div>
@@ -556,7 +583,9 @@ function QuoteStudio({ data, act, navigate, context }) {
                 <input
                   type="date"
                   value={form.requestedPickupDate || ""}
-                  onChange={(e) => change("requestedPickupDate", e.target.value)}
+                  onChange={(e) =>
+                    change("requestedPickupDate", e.target.value)
+                  }
                 />
               </label>
             </div>
@@ -677,7 +706,9 @@ function QuoteStudio({ data, act, navigate, context }) {
               <p>
                 {q.snapshot.recipeName} · {q.snapshot.portions} portions
               </p>
-              {q.requestedPickupDate && <p>Requested pickup {q.requestedPickupDate}</p>}
+              {q.requestedPickupDate && (
+                <p>Requested pickup {q.requestedPickupDate}</p>
+              )}
               <strong>{money(q.snapshot.total)}</strong>
               <p>{q.notes}</p>
               <small>
@@ -690,9 +721,13 @@ function QuoteStudio({ data, act, navigate, context }) {
                   className="primary"
                   onClick={() => {
                     const order = data.orders.find(
-                      (order) => order.quoteId === q.id && order.status !== "cancelled",
+                      (order) =>
+                        order.quoteId === q.id && order.status !== "cancelled",
                     );
-                    navigate("Orders", order ? { orderId: order.id } : { quoteId: q.id });
+                    navigate(
+                      "Orders",
+                      order ? { orderId: order.id } : { quoteId: q.id },
+                    );
                   }}
                 >
                   {accepted.has(q.id) ? "View order" : "Create order"}
@@ -763,7 +798,9 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
     [showAdd, setShowAdd] = useState(false);
   const editorRef = useRef(null);
   const plans = data.productionPlans.filter((p) => p.date === day);
-  const linkedTasks = orderId ? plans.filter((plan) => plan.orderId === orderId) : [];
+  const linkedTasks = orderId
+    ? plans.filter((plan) => plan.orderId === orderId)
+    : [];
   const orderedTasks = linkedTasks.length
     ? [...linkedTasks, ...plans.filter((plan) => plan.orderId !== orderId)]
     : plans;
@@ -771,7 +808,8 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
   const forecast = inventoryForecast(data, day || localDate());
   const shortages = forecast.items.filter((i) => i.shortage > 1e-9);
   const recipeFor = (plan) =>
-    plan.recipeSnapshot?.recipe || data.recipes.find((recipe) => recipe.id === plan.recipeId);
+    plan.recipeSnapshot?.recipe ||
+    data.recipes.find((recipe) => recipe.id === plan.recipeId);
   const portions = pending.reduce(
     (sum, plan) => sum + (recipeFor(plan)?.yield || 0) * plan.batches,
     0,
@@ -941,14 +979,23 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
         </details>
       </div>
       <div className="planning-actions">
-        <button className="secondary" onClick={() => navigate("Shopping list", { day: day || localDate() })}>
+        <button
+          className="secondary"
+          onClick={() => navigate("Shopping list", { day: day || localDate() })}
+        >
           Shopping list through this date
         </button>
-        <button className="secondary" onClick={() => navigate("Prep sheets", { day: day || localDate() })}>
+        <button
+          className="secondary"
+          onClick={() => navigate("Prep sheets", { day: day || localDate() })}
+        >
           Prep sheets for this date
         </button>
         {orderId && (
-          <button className="text-button" onClick={() => navigate("Orders", { orderId })}>
+          <button
+            className="text-button"
+            onClick={() => navigate("Orders", { orderId })}
+          >
             Back to order
           </button>
         )}
@@ -962,7 +1009,9 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
           const r = recipeFor(p);
           let cost;
           try {
-            cost = (p.recipeSnapshot?.batchCost ?? fullCost(r, data.items, data.settings)) * p.batches;
+            cost =
+              (p.recipeSnapshot?.batchCost ??
+                fullCost(r, data.items, data.settings)) * p.batches;
           } catch {}
           return (
             <section
@@ -975,7 +1024,9 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
               <span className="pill">
                 {p.status === "completed" ? "COMPLETED" : "PLANNED"}
               </span>
-              {orderId && p.orderId === orderId && <span className="pill">Selected order</span>}
+              {orderId && p.orderId === orderId && (
+                <span className="pill">Selected order</span>
+              )}
               <h3>{r?.name || p.recipeName || "Missing recipe"}</h3>
               <p>
                 {p.batches} batch(es) ·{" "}

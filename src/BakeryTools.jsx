@@ -72,9 +72,13 @@ function Orders({ data, act, navigate, quoteId: initialQuoteId, orderId }) {
     const accepted = acceptedQuoteIds(data.orders);
     return data.quotes.filter((quote) => !accepted.has(quote.id));
   }, [data.orders, data.quotes]);
-  const initialQuote = availableQuotes.find((quote) => quote.id === initialQuoteId);
+  const initialQuote = availableQuotes.find(
+    (quote) => quote.id === initialQuoteId,
+  );
   const [quoteId, setQuote] = useState(initialQuote?.id || ""),
-    [pickupDate, setDate] = useState(() => initialQuote?.requestedPickupDate || localDate()),
+    [pickupDate, setDate] = useState(
+      () => initialQuote?.requestedPickupDate || localDate(),
+    ),
     [deposit, setDeposit] = useState(0),
     [accepted, setAccepted] = useState(false),
     [visibleOrders, setVisibleOrders] = useState(30);
@@ -88,7 +92,12 @@ function Orders({ data, act, navigate, quoteId: initialQuoteId, orderId }) {
           </button>
         </div>
         <div className="recipe-grid">
-          <OrderCard order={selected} act={act} data={data} navigate={navigate} />
+          <OrderCard
+            order={selected}
+            act={act}
+            data={data}
+            navigate={navigate}
+          />
         </div>
       </>
     );
@@ -123,7 +132,10 @@ function Orders({ data, act, navigate, quoteId: initialQuoteId, orderId }) {
               onChange={(e) => {
                 const id = e.target.value;
                 setQuote(id);
-                setDate(availableQuotes.find((quote) => quote.id === id)?.requestedPickupDate || localDate());
+                setDate(
+                  availableQuotes.find((quote) => quote.id === id)
+                    ?.requestedPickupDate || localDate(),
+                );
                 setAccepted(false);
               }}
             >
@@ -212,9 +224,10 @@ function Orders({ data, act, navigate, quoteId: initialQuoteId, orderId }) {
 function OrderCard({ order: o, act, data, navigate }) {
   const [day, setDay] = useState(o.pickupDate);
   const paid = orderPaid(data, o);
-  const linkedTask = data.productionPlans.find(
-    (plan) => plan.orderId === o.id && plan.status === "planned",
-  ) || data.productionPlans.find((plan) => plan.orderId === o.id);
+  const linkedTask =
+    data.productionPlans.find(
+      (plan) => plan.orderId === o.id && plan.status === "planned",
+    ) || data.productionPlans.find((plan) => plan.orderId === o.id);
   const pickupSlot = (data.pickupSlots || []).find(
     (slot) => slot.id === o.pickupSlotId && slot.date === o.pickupDate,
   );
@@ -255,12 +268,20 @@ function OrderCard({ order: o, act, data, navigate }) {
           {linkedTask && (
             <button
               className="secondary"
-              onClick={() => navigate("Daily planner", { orderId: o.id, day: linkedTask.date })}
+              onClick={() =>
+                navigate("Daily planner", {
+                  orderId: o.id,
+                  day: linkedTask.date,
+                })
+              }
             >
               View linked production
             </button>
           )}
-          <button className="secondary" onClick={() => navigate("Payments", { orderId: o.id })}>
+          <button
+            className="secondary"
+            onClick={() => navigate("Payments", { orderId: o.id })}
+          >
             Record payment or refund
           </button>
           <button

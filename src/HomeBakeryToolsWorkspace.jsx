@@ -58,7 +58,12 @@ export default function HomeBakeryToolsWorkspace({
           initialOrderId={context.orderId}
         />
       ) : (
-        <PricePreview data={data} act={act} navigate={navigate} initialRecipeId={context.recipeId} />
+        <PricePreview
+          data={data}
+          act={act}
+          navigate={navigate}
+          initialRecipeId={context.recipeId}
+        />
       )}
     </>
   );
@@ -215,7 +220,9 @@ function OrderFit({ data, navigate }) {
                 }
               }}
             >
-              {result.fits ? "Start quote for this request" : "Review production plan"}
+              {result.fits
+                ? "Start quote for this request"
+                : "Review production plan"}
             </button>
           </>
         )}
@@ -577,7 +584,10 @@ function PickupWindows({ data, act, navigate, initialOrderId }) {
           </>
         )}
         {order && (
-          <button className="text-button" onClick={() => navigate("Orders", { orderId: order.id })}>
+          <button
+            className="text-button"
+            onClick={() => navigate("Orders", { orderId: order.id })}
+          >
             Back to order
           </button>
         )}
@@ -593,7 +603,8 @@ function PickupWindows({ data, act, navigate, initialOrderId }) {
 
 function PricePreview({ data, act, navigate, initialRecipeId }) {
   const [recipeId, setRecipeId] = useState(
-    () => data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id || "",
+    () =>
+      data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id || "",
   );
   const [price, setPrice] = useState("");
   let preview;
@@ -610,7 +621,10 @@ function PricePreview({ data, act, navigate, initialRecipeId }) {
     <div className="planning-layout">
       <section className="panel planning-form">
         <h2>Try a new selling price</h2>
-        <button className="text-button" onClick={() => navigate("Pricing desk", { recipeId })}>
+        <button
+          className="text-button"
+          onClick={() => navigate("Pricing desk", { recipeId })}
+        >
           Open pricing calculator
         </button>
         <RecipeField

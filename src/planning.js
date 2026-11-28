@@ -121,7 +121,9 @@ export function saveQuote(data, input, id) {
     throw Error("This quote is linked to an order and cannot be recalculated.");
   const snapshot = quoteCalculation(data, input);
   const quoteDate = date(input.date);
-  const requestedPickupDate = input.requestedPickupDate ? date(input.requestedPickupDate) : "";
+  const requestedPickupDate = input.requestedPickupDate
+    ? date(input.requestedPickupDate)
+    : "";
   const customerResult = ensureCustomer(data, input);
   const previous = (data.quotes || []).find((quote) => quote.id === id);
   const allocation = previous?.quoteNumber

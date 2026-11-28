@@ -18,14 +18,6 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - name: Capture formatted workflow changes
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          npx prettier --write src/workspaceNavigation.js src/main.jsx src/CatalogWorkspace.jsx src/PricingDeskWorkspace.jsx src/HomeBakeryToolsWorkspace.jsx src/PlanningWorkspace.jsx src/planning.js src/BakeryTools.jsx src/OwnerWorkspace.jsx src/style.css test/workspace-navigation.test.js test/planning.test.js
-          echo HANDOFF_DIFF_BEGIN
-          git --no-pager diff --no-color -- src/workspaceNavigation.js src/main.jsx src/CatalogWorkspace.jsx src/PricingDeskWorkspace.jsx src/HomeBakeryToolsWorkspace.jsx src/PlanningWorkspace.jsx src/planning.js src/BakeryTools.jsx src/OwnerWorkspace.jsx src/style.css test/workspace-navigation.test.js test/planning.test.js
-          echo HANDOFF_DIFF_END
       - run: npm test
       - run: npm run format:check
       - run: npm run build

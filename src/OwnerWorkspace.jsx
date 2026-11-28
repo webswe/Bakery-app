@@ -62,7 +62,12 @@ export default function OwnerWorkspace({
       ) : page === "Supplier prices" ? (
         <SupplierPrices data={data} />
       ) : page === "Payments" ? (
-        <Payments data={data} act={act} initialOrderId={context.orderId} navigate={navigate} />
+        <Payments
+          data={data}
+          act={act}
+          initialOrderId={context.orderId}
+          navigate={navigate}
+        />
       ) : page === "Receivables" ? (
         <Receivables data={data} act={act} />
       ) : page === "Tax report" ? (
@@ -648,7 +653,12 @@ function PrepSheets({ data, initialDay, navigate }) {
       </div>
       <div className="planning-actions no-print">
         <PrintAction>Preview prep sheets & labels</PrintAction>
-        <button className="secondary" onClick={() => navigate("Daily planner", { day: date || localDate() })}>
+        <button
+          className="secondary"
+          onClick={() =>
+            navigate("Daily planner", { day: date || localDate() })
+          }
+        >
           Back to production plan
         </button>
       </div>
@@ -1062,7 +1072,10 @@ function Payments({ data, act, initialOrderId, navigate }) {
     (order) => order.status !== "cancelled",
   );
   const [orderId, setOrderId] = useState(
-    () => openOrders.find((order) => order.id === initialOrderId)?.id || openOrders[0]?.id || "",
+    () =>
+      openOrders.find((order) => order.id === initialOrderId)?.id ||
+      openOrders[0]?.id ||
+      "",
   );
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState("payment");
@@ -1078,7 +1091,10 @@ function Payments({ data, act, initialOrderId, navigate }) {
         <section className="panel planning-form no-print">
           <h2>Record payment or refund</h2>
           {initialOrderId && order && (
-            <button className="text-button" onClick={() => navigate("Orders", { orderId: order.id })}>
+            <button
+              className="text-button"
+              onClick={() => navigate("Orders", { orderId: order.id })}
+            >
               Back to order
             </button>
           )}

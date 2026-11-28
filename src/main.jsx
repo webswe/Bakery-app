@@ -979,20 +979,22 @@ function App() {
             navigate={navigate}
             onUnpin={togglePinnedPage}
           />
-          {info.next && appearance.showTips && (page !== "Orders" || !routeContext.orderId) && (
-            <div className="workflow-handoff">
-              <span>
-                {info.nextMessage || `Next in ${sectionFor(info.next).name}`}
-              </span>
-              <button
-                className="text-button"
-                onClick={() => navigate(info.next)}
-              >
-                {info.nextLabel}
-                <ArrowUpRight size={15} />
-              </button>
-            </div>
-          )}
+          {info.next &&
+            appearance.showTips &&
+            (page !== "Orders" || !routeContext.orderId) && (
+              <div className="workflow-handoff">
+                <span>
+                  {info.nextMessage || `Next in ${sectionFor(info.next).name}`}
+                </span>
+                <button
+                  className="text-button"
+                  onClick={() => navigate(info.next)}
+                >
+                  {info.nextLabel}
+                  <ArrowUpRight size={15} />
+                </button>
+              </div>
+            )}
           {page === "Tutorial" ? (
             <TutorialWorkspace
               navigate={navigate}

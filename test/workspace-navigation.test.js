@@ -50,8 +50,11 @@ test("workflow handoffs retain the recipe, whole portions and selected productio
   const route = readRoute(hash);
   assert.deepEqual(route, { page: "Quotes", context });
   assert.equal(routeHash(route.page, route.context), hash);
-  assert.deepEqual(readRoute("#page=Daily+planner&day=2027-02-29&portions=2.5"), {
-    page: "Daily planner",
-    context: { quoteId: "", orderId: "", customerId: "" },
-  });
+  assert.deepEqual(
+    readRoute("#page=Daily+planner&day=2027-02-29&portions=2.5"),
+    {
+      page: "Daily planner",
+      context: { quoteId: "", orderId: "", customerId: "" },
+    },
+  );
 });

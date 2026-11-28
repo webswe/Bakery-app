@@ -328,7 +328,8 @@ export const pages = {
       "Calculate a price, save it for your customer, then create an order when accepted.",
     next: "Orders",
     nextLabel: "View orders",
-    nextMessage: "Create an order from the saved quote once the customer accepts.",
+    nextMessage:
+      "Create an order from the saved quote once the customer accepts.",
   },
   Payments: {
     label: "Payments",
@@ -717,8 +718,11 @@ function handoffContext(context) {
   return {
     ...(context.recipeId ? { recipeId: context.recipeId } : {}),
     ...(Number.isSafeInteger(portions) && portions > 0 ? { portions } : {}),
-    ...(date && Number.isFinite(date.getTime()) &&
-    date.toISOString().slice(0, 10) === context.day ? { day: context.day } : {}),
+    ...(date &&
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === context.day
+      ? { day: context.day }
+      : {}),
   };
 }
 

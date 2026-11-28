@@ -312,7 +312,9 @@ const RecipeResults = memo(function RecipeResults({
               </button>
               <button
                 className="text-button"
-                onClick={() => navigate("Pricing desk", { recipeId: recipe.id })}
+                onClick={() =>
+                  navigate("Pricing desk", { recipeId: recipe.id })
+                }
               >
                 Price recipe
               </button>
