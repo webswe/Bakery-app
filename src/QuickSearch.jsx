@@ -9,7 +9,11 @@ import React, {
   useState,
 } from "react";
 import { Search, X } from "lucide-react";
-import { buildQuickSearchIndex, normalizeQuickQuery, quickSearchResults } from "./quickSearchIndex.js";
+import {
+  buildQuickSearchIndex,
+  normalizeQuickQuery,
+  quickSearchResults,
+} from "./quickSearchIndex.js";
 
 const QuickSearch = forwardRef(function QuickSearch(
   { data, navigate, openAction, recentPages = [] },
@@ -37,9 +41,8 @@ const QuickSearch = forwardRef(function QuickSearch(
   );
   const activeIndex = Math.min(active, results.length - 1);
   const optionId = (position) => `${resultList}-option-${position}`;
-  const activeOption = open && !pending && activeIndex >= 0
-    ? optionId(activeIndex)
-    : undefined;
+  const activeOption =
+    open && !pending && activeIndex >= 0 ? optionId(activeIndex) : undefined;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -76,7 +79,9 @@ const QuickSearch = forwardRef(function QuickSearch(
           ? Math.max(0, Math.min(results.length - 1, activeIndex + offset))
           : 0;
         setActive(position);
-        document.getElementById(optionId(position))?.scrollIntoView({ block: "nearest" });
+        document
+          .getElementById(optionId(position))
+          ?.scrollIntoView({ block: "nearest" });
       }
       return;
     }
@@ -84,9 +89,10 @@ const QuickSearch = forwardRef(function QuickSearch(
       event.preventDefault();
       const current = normalizeQuickQuery(event.currentTarget.value);
       // A fast Enter after typing must match the text actually in the input.
-      const result = current === deferred
-        ? results[activeIndex]
-        : quickSearchResults(index, current, recentPages)[0];
+      const result =
+        current === deferred
+          ? results[activeIndex]
+          : quickSearchResults(index, current, recentPages)[0];
       if (result) choose(result);
     }
   }
@@ -136,30 +142,38 @@ const QuickSearch = forwardRef(function QuickSearch(
       <kbd>⌘/Ctrl K</kbd>
       {open && (
         <div className="quick-search-results">
-          <div role="listbox" id={resultList} aria-label="Search suggestions" aria-busy={pending}>
-            {!pending && results.map((result, position) => (
-              <button
-                id={optionId(position)}
-                type="button"
-                role="option"
-                tabIndex={-1}
-                aria-selected={activeIndex === position}
-                className={activeIndex === position ? "active" : ""}
-                key={`${result.type}-${result.label}-${position}`}
-                onMouseEnter={() => setActive(position)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(result)}
-              >
-                <span>
-                  <b>{result.label}</b>
-                  <small>{result.detail}</small>
-                </span>
-                <em>{result.type}</em>
-              </button>
-            ))}
+          <div
+            role="listbox"
+            id={resultList}
+            aria-label="Search suggestions"
+            aria-busy={pending}
+          >
+            {!pending &&
+              results.map((result, position) => (
+                <button
+                  id={optionId(position)}
+                  type="button"
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={activeIndex === position}
+                  className={activeIndex === position ? "active" : ""}
+                  key={`${result.type}-${result.label}-${position}`}
+                  onMouseEnter={() => setActive(position)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(result)}
+                >
+                  <span>
+                    <b>{result.label}</b>
+                    <small>{result.detail}</small>
+                  </span>
+                  <em>{result.type}</em>
+                </button>
+              ))}
           </div>
           {pending && <p role="status">Searching…</p>}
-          {!pending && !results.length && <p role="status">No matching pages or records.</p>}
+          {!pending && !results.length && (
+            <p role="status">No matching pages or records.</p>
+          )}
         </div>
       )}
     </div>

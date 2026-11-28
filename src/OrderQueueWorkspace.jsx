@@ -425,7 +425,8 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
               {day && day !== o.pickupDate && (
                 <p className="hint">
                   Pending production moves by the same number of days.
-                  {pickupSlot && " Choose a new pickup window after rescheduling."}
+                  {pickupSlot &&
+                    " Choose a new pickup window after rescheduling."}
                 </p>
               )}
               <button className="secondary" disabled={day === o.pickupDate}>

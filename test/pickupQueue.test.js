@@ -88,12 +88,14 @@ test("pickup readiness uses net ledger payments and the current checklist", () =
 
 test("moving a pickup preserves production lead time and leaves completed batches alone", () => {
   const data = {
-    orders: [{
-      id: "move",
-      status: "open",
-      pickupDate: "2026-03-07",
-      pickupSlotId: "morning",
-    }],
+    orders: [
+      {
+        id: "move",
+        status: "open",
+        pickupDate: "2026-03-07",
+        pickupSlotId: "morning",
+      },
+    ],
     productionPlans: [
       { id: "prep", orderId: "move", status: "planned", date: "2026-03-06" },
       { id: "bake", orderId: "move", status: "planned", date: "2026-03-07" },
@@ -101,11 +103,17 @@ test("moving a pickup preserves production lead time and leaves completed batche
       { id: "other", orderId: "other", status: "planned", date: "2026-03-06" },
     ],
   };
-  assert.equal(updateOrder(data, "move", "reschedule", { pickupDate: "2026-03-07" }), data);
-  const next = updateOrder(data, "move", "reschedule", { pickupDate: "2026-03-10" });
+  assert.equal(
+    updateOrder(data, "move", "reschedule", { pickupDate: "2026-03-07" }),
+    data,
+  );
+  const next = updateOrder(data, "move", "reschedule", {
+    pickupDate: "2026-03-10",
+  });
   assert.equal(next.orders[0].pickupSlotId, "");
-  assert.deepEqual(next.productionPlans.map((plan) => plan.date), [
-    "2026-03-09", "2026-03-10", "2026-03-05", "2026-03-06",
-  ]);
+  assert.deepEqual(
+    next.productionPlans.map((plan) => plan.date),
+    ["2026-03-09", "2026-03-10", "2026-03-05", "2026-03-06"],
+  );
   assert.equal(data.productionPlans[0].date, "2026-03-06");
 });

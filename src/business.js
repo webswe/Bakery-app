@@ -35,7 +35,10 @@ function moveOrderProduction(plans, order, pickupDate) {
     const day = Number.isFinite(adjusted.getTime())
       ? adjusted.toISOString().split("T")[0]
       : "";
-    return { ...plan, date: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : pickupDate };
+    return {
+      ...plan,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : pickupDate,
+    };
   });
 }
 
@@ -162,7 +165,11 @@ export function updateOrder(data, id, action, input = {}) {
     patch = { pickupDate, ...(o.pickupSlotId && { pickupSlotId: "" }) };
     next = {
       ...data,
-      productionPlans: moveOrderProduction(data.productionPlans || [], o, pickupDate),
+      productionPlans: moveOrderProduction(
+        data.productionPlans || [],
+        o,
+        pickupDate,
+      ),
     };
   } else if (action === "cancel") {
     patch = { status: "cancelled" };

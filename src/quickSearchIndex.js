@@ -1,10 +1,30 @@
 import { pages } from "./workspaceNavigation.js";
 
 const actions = [
-  { type: "Action", label: "Record a sale", detail: "Quick add", action: "sale" },
-  { type: "Action", label: "Add an expense", detail: "Quick add", action: "expense" },
-  { type: "Action", label: "Add inventory item", detail: "Quick add", action: "item" },
-  { type: "Action", label: "Create a recipe", detail: "Quick add", action: "recipe" },
+  {
+    type: "Action",
+    label: "Record a sale",
+    detail: "Quick add",
+    action: "sale",
+  },
+  {
+    type: "Action",
+    label: "Add an expense",
+    detail: "Quick add",
+    action: "expense",
+  },
+  {
+    type: "Action",
+    label: "Add inventory item",
+    detail: "Quick add",
+    action: "item",
+  },
+  {
+    type: "Action",
+    label: "Create a recipe",
+    detail: "Quick add",
+    action: "recipe",
+  },
 ];
 
 const workspacePages = Object.entries(pages).map(([page, info]) => ({
@@ -16,10 +36,19 @@ const workspacePages = Object.entries(pages).map(([page, info]) => ({
 const pageIndex = new Map(workspacePages.map((row) => [row.page, row]));
 
 export function normalizeQuickQuery(value) {
-  return value.trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  return value
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase();
 }
 
-export function buildQuickSearchIndex({ recipes = [], items = [], customers = [], orders = [] }) {
+export function buildQuickSearchIndex({
+  recipes = [],
+  items = [],
+  customers = [],
+  orders = [],
+}) {
   return [
     ...actions,
     ...workspacePages,
@@ -49,7 +78,9 @@ export function buildQuickSearchIndex({ recipes = [], items = [], customers = []
         order.orderNumber,
         order.recipeName,
         order.pickupDate && `pickup ${order.pickupDate}`,
-      ].filter(Boolean).join(" · "),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       page: "Orders",
       context: { orderId: order.id },
     })),
@@ -61,7 +92,9 @@ export function buildQuickSearchIndex({ recipes = [], items = [], customers = []
 
 export function quickSearchResults(index, needle, recentPages = []) {
   if (!needle) {
-    const recent = [...new Set(recentPages)].map((page) => pageIndex.get(page)).filter(Boolean);
+    const recent = [...new Set(recentPages)]
+      .map((page) => pageIndex.get(page))
+      .filter(Boolean);
     return [
       ...actions,
       ...recent,

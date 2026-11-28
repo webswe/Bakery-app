@@ -42,11 +42,24 @@ test("limits app typography overrides to screens", () => {
 
 test("text-size preferences support legacy settings and the larger scale", () => {
   assert.equal(resolveAppearance(null).textSize, "standard");
-  assert.equal(resolveAppearance({ themeId: "rose", density: "compact" }).textSize, "standard");
-  const large = resolveAppearance({ themeId: "rose", density: "compact", textSize: "large" });
+  assert.equal(
+    resolveAppearance({ themeId: "rose", density: "compact" }).textSize,
+    "standard",
+  );
+  const large = resolveAppearance({
+    themeId: "rose",
+    density: "compact",
+    textSize: "large",
+  });
   assert.equal(large.textSize, "large");
   assert.equal(large.density, "compact");
   assert.equal(large.theme.id, "rose");
-  assert.equal(resolveAppearance({ textSize: "unsupported" }).textSize, "standard");
-  assert.match(typography, /\[data-text-size="large"\]\s*{[^}]*--type-scale: 1\.15/);
+  assert.equal(
+    resolveAppearance({ textSize: "unsupported" }).textSize,
+    "standard",
+  );
+  assert.match(
+    typography,
+    /\[data-text-size="large"\]\s*{[^}]*--type-scale: 1\.15/,
+  );
 });

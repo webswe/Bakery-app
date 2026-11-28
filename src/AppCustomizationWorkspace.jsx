@@ -34,9 +34,7 @@ export default function AppCustomizationWorkspace({ data, save }) {
           </div>
           <div>
             <h2>Make Bakery Ledger feel like your workspace</h2>
-            <p>
-              Choose your color theme, text size, and workspace density.
-            </p>
+            <p>Choose your color theme, text size, and workspace density.</p>
           </div>
         </div>
         <fieldset>
