@@ -760,28 +760,29 @@ function SecureBackups({ data, save, restoreData }) {
     }
   };
   const importBackup = async (event) => {
+    const file = event.currentTarget.files[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    setNotice("");
     try {
-      const file = event.target.files[0];
-      if (!file) return;
       const next = await decryptWorkspace(await file.text(), password);
-      if (confirm("Replace the current workspace with this encrypted backup?"))
-        restoreData(next);
-      setNotice("Encrypted backup opened successfully.");
+      if (confirm("Restore this encrypted backup? The app will keep a copy of the current workspace first.") &&
+          restoreData(next)) {
+        setNotice("Encrypted backup restored.");
+      }
     } catch (error) {
       setNotice(error.message);
     }
-    event.target.value = "";
   };
   const restoreDeviceBackup = async () => {
+    setNotice("");
     try {
       const result = await window.bakeryDesktop?.restoreDeviceBackup();
       if (!result) return;
       if (
-        confirm("Replace the current workspace with this daily device backup?")
-      ) {
-        restoreData(result.workspace);
-        setNotice(`Restored ${result.path}.`);
-      }
+        confirm("Restore this daily device backup? The app will keep a copy of the current workspace first.") &&
+        restoreData(result.workspace)
+      ) setNotice("Daily device backup restored.");
     } catch (error) {
       setNotice(error.message);
     }

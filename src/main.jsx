@@ -2,12 +2,13 @@ import { applyPurchaseTaxRates, purchaseTax, taxRate } from "./taxation.js";
 import Operations, { SaleFields } from "./InventoryWorkspace.jsx";
 import { addPresets, sellMany, fullCost } from "./operations.js";
 import Dashboard from "./Dashboard.jsx";
-import { migrateData } from "./analytics.js";
+import { inReportMonth, migrateData } from "./analytics.js";
 import BakeryTools from "./BakeryTools.jsx";
 import {
   parseWorkspaceBackup,
   persistWorkspace,
-  storageKey,
+  readStoredWorkspace,
+  validateWorkspaceBackup,
 } from "./backupStorage.js";
 import PlanningWorkspace from "./PlanningWorkspace.jsx";
 import OwnerWorkspace from "./OwnerWorkspace.jsx";
@@ -93,6 +94,7 @@ import {
 import { lineCost, convertItem } from "./costing.js";
 import { localDay, money } from "./uiFormatters.js";
 import AppErrorBoundary from "./AppErrorBoundary.jsx";
+import { readWorkspaceLock, workspaceLockKey } from "./security.js";
 import { ItemFields, RecipeFields } from "./CatalogEditorFields.jsx";
 import LockScreen from "./WorkspaceLockScreen.jsx";
 import "./style.css";
@@ -110,7 +112,6 @@ const HomeBakeryToolsWorkspace = lazy(
 );
 const UserGuideWorkspace = lazy(() => import("./UserGuideWorkspace.jsx"));
 const uid = () => crypto.randomUUID();
-const lockKey = "bakery-ledger-lock-v1";
 const tutorialKey = "bakery-ledger-tutorial-v1";
 const sidebarCollapsedKey = "bakery-ledger-sidebar-collapsed-v1";
 const modalDraftKey = (type, value) =>
@@ -151,13 +152,6 @@ function recoverTextFieldFocus(event) {
     if (document.activeElement === document.body) focus();
   });
 }
-const readLock = () => {
-  try {
-    return JSON.parse(localStorage.getItem(lockKey)) || null;
-  } catch {
-    return null;
-  }
-};
 const today = () => localDay();
 const initial = {
   tax: 7,
@@ -236,17 +230,14 @@ const initial = {
   expenses: [],
 };
 function App() {
-  const [data, setData] = useState(() => {
-    try {
-      return migrateData(
-        JSON.parse(localStorage.getItem(storageKey)) || addPresets(initial),
-      );
-    } catch {
-      return migrateData(addPresets(initial));
-    }
+  const [workspace, setWorkspace] = useState(() => {
+    const { data, raw } = readStoredWorkspace(localStorage);
+    return { data: migrateData(data || addPresets(initial)), raw };
   });
-  const [lockConfig, setLockState] = useState(readLock);
-  const [locked, setLocked] = useState(() => !!readLock());
+  const { data } = workspace;
+  const currentWorkspace = useRef(workspace);
+  const [lockConfig, setLockState] = useState(() => readWorkspaceLock(localStorage));
+  const [locked, setLocked] = useState(() => Boolean(lockConfig));
   const [showTutorial, setShowTutorial] = useState(
     () => !readOptionalStorage(localStorage, tutorialKey),
   );
@@ -261,6 +252,7 @@ function App() {
     readRecentPages(localStorage),
   );
   const quickNav = useRef(null);
+  const backupRequest = useRef(null);
   const [route, setRoute] = useState(() => readRoute(window.location.hash));
   const { page, context: routeContext } = route;
   const routeKey = routeHash(page, routeContext);
@@ -434,22 +426,26 @@ function App() {
   }, [lockConfig, locked]);
   useEffect(() => {
     const desktop = window.bakeryDesktop;
-    if (!desktop?.createDeviceBackup) return;
+    if (!desktop?.createDeviceBackup || workspace.raw === null) return;
     const day = today();
     const key = "bakery-ledger-device-backup-day-v1";
-    if (readOptionalStorage(localStorage, key) === day) return;
+    if (backupRequest.current?.day === day || readOptionalStorage(localStorage, key) === day) return;
+    const request = { day };
+    backupRequest.current = request;
+    const retryOnNextSave = () => {
+      if (backupRequest.current === request) backupRequest.current = null;
+    };
     desktop
-      .createDeviceBackup(data, day)
+      .createDeviceBackup(workspace.data, day)
       .then((result) => {
         if (result?.available) writeOptionalStorage(localStorage, key, day);
+        else retryOnNextSave();
       })
-      .catch(() => {
-        /* a portable backup remains available in Secure backups */
-      });
-  }, [data]);
+      .catch(retryOnNextSave);
+  }, [workspace]);
   function setLockConfig(next) {
-    if (next) localStorage.setItem(lockKey, JSON.stringify(next));
-    else localStorage.removeItem(lockKey);
+    if (next) localStorage.setItem(workspaceLockKey, JSON.stringify(next));
+    else localStorage.removeItem(workspaceLockKey);
     setLockState(next);
     setLocked(false);
   }
@@ -457,22 +453,35 @@ function App() {
     writeOptionalStorage(localStorage, tutorialKey, "complete");
     setShowTutorial(false);
   }
+  function commitWorkspace(next, restoring = false) {
+    if (currentWorkspace.current !== workspace)
+      throw Error("The workspace was updated while this action was open. Review the latest records and try again.");
+    const savedData = restoring
+      ? migrateData(validateWorkspaceBackup(next))
+      : withChangeLog(data, next);
+    const raw = persistWorkspace(localStorage, savedData, today(), restoring, workspace.raw);
+    const saved = { data: savedData, raw };
+    currentWorkspace.current = saved;
+    setWorkspace(saved);
+    setUndo(null);
+    setSavedAt(new Date());
+    setError("");
+  }
+
   function save(next, restoring = false) {
     try {
-      const savedData = restoring ? next : withChangeLog(data, next);
-      persistWorkspace(localStorage, savedData, today(), restoring);
-      setData(savedData);
-      setSavedAt(new Date());
-      setError("");
+      commitWorkspace(next, restoring);
       return true;
-    } catch {
-      setError("Could not save. Export a backup and check available storage.");
+    } catch (error) {
+      setError(error.message);
       return false;
     }
   }
+
   function saveWithUndo(next, message) {
-    const previous = data;
-    if (save(next)) setUndo({ previous, message });
+    if (!save(next)) return false;
+    setUndo({ previous: data, after: currentWorkspace.current, message });
+    return true;
   }
   const pinnedPages = data.settings?.qol?.pinnedPages || [];
   function togglePinnedPage(target) {
@@ -545,8 +554,10 @@ function App() {
       )
     )
       return;
-    saveWithUndo(next, `${item.name} deleted from inventory.`);
-    setModal(null);
+    if (saveWithUndo(next, `${item.name} deleted from inventory.`)) {
+      setModalDirty(false);
+      setModal(null);
+    }
   }
   function cost(r) {
     try {
@@ -563,16 +574,16 @@ function App() {
       if (previous?.isConnected) previous.focus();
     };
   }, [modal]);
-  const sales = data.sales.filter((s) => s.date.startsWith(month)),
-    expenses = data.expenses.filter((s) => s.date.startsWith(month));
+  const sales = data.sales.filter((s) => inReportMonth(s, month)),
+    expenses = data.expenses.filter((s) => inReportMonth(s, month));
   const monthActivity = useMemo(
     () =>
       [
         ...data.sales
-          .filter((row) => row.date.startsWith(month))
+          .filter((row) => inReportMonth(row, month))
           .map((row) => ({ ...row, type: "Sale" })),
         ...data.expenses
-          .filter((row) => row.date.startsWith(month))
+          .filter((row) => inReportMonth(row, month))
           .map((row) => ({ ...row, type: "Expense" })),
       ].sort((a, b) => b.date.localeCompare(a.date)),
     [data.sales, data.expenses, month],
@@ -581,12 +592,7 @@ function App() {
   function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    const persist = (next) => {
-      if (!save(next))
-        throw Error(
-          "Could not save. Check available storage and export a backup.",
-        );
-    };
+    const persist = (next) => commitWorkspace(next);
     try {
       if (modal.type === "tax") {
         const taxRates = { food: taxRate(f.food), other: taxRate(f.other) };
@@ -741,15 +747,17 @@ function App() {
       setError(err.message);
     }
   }
-  async function restore(e) {
+  async function restore(event) {
+    const file = event.currentTarget.files[0];
+    event.currentTarget.value = "";
+    if (!file) return;
     try {
-      const backup = parseWorkspaceBackup(await e.target.files[0].text());
-      if (confirm("Replace current records with this backup?"))
-        save(migrateData(backup), true);
-    } catch (err) {
-      setError("Backup could not be imported: " + err.message);
+      const backup = parseWorkspaceBackup(await file.text());
+      if (confirm("Restore this backup? The app will keep a copy of the current workspace before replacing it."))
+        save(backup, true);
+    } catch (error) {
+      setError("Backup could not be imported: " + error.message);
     }
-    e.target.value = "";
   }
   if (locked && lockConfig)
     return <LockScreen config={lockConfig} onUnlock={() => setLocked(false)} />;
@@ -1083,7 +1091,7 @@ function App() {
                 save={save}
                 page={page}
                 navigate={navigate}
-                restoreData={(next) => save(migrateData(next), true)}
+                restoreData={(next) => save(next, true)}
               />
             </Suspense>
           ) : bakeryOperationsPages.includes(page) ? (
@@ -1405,8 +1413,8 @@ function App() {
       <UndoToast
         value={undo}
         onUndo={() => {
-          if (undo?.previous) save(undo.previous);
-          setUndo(null);
+          if (undo?.after === currentWorkspace.current) save(undo.previous);
+          else setUndo(null);
         }}
         onClose={() => setUndo(null)}
       />
@@ -1562,7 +1570,7 @@ function App() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setModal(null)}
+                  onClick={closeModal}
                 >
                   Cancel
                 </button>

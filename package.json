@@ -40,6 +40,7 @@
       "desktop.cjs",
       "preload.cjs",
       "release-notes.cjs",
+      "device-backup-files.cjs",
       "build/icon.png",
       "package.json"
     ],
