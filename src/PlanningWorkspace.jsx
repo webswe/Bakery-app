@@ -809,13 +809,20 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
   const editorRef = useRef(null);
   const today = localDate();
   const overdue = useMemo(
-    () => data.productionPlans
-      .filter((plan) => plan.status === "planned" && plan.date < today && plan.date !== day)
-      .sort((a, b) => a.date.localeCompare(b.date)),
+    () =>
+      data.productionPlans
+        .filter(
+          (plan) =>
+            plan.status === "planned" && plan.date < today && plan.date !== day,
+        )
+        .sort((a, b) => a.date.localeCompare(b.date)),
     [data.productionPlans, day, today],
   );
-  const editingTask = editing && data.productionPlans.find((plan) => plan.id === editing);
-  const linkedOrder = editingTask?.orderId && data.orders.find((order) => order.id === editingTask.orderId);
+  const editingTask =
+    editing && data.productionPlans.find((plan) => plan.id === editing);
+  const linkedOrder =
+    editingTask?.orderId &&
+    data.orders.find((order) => order.id === editingTask.orderId);
   const targetDay = editing ? editDay : day;
   const plans = data.productionPlans.filter((p) => p.date === day);
   const linkedTasks = orderId
@@ -825,7 +832,10 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
     ? [...linkedTasks, ...plans.filter((plan) => plan.orderId !== orderId)]
     : plans;
   const pending = plans.filter((p) => p.status === "planned");
-  const forecast = useMemo(() => inventoryForecast(data, day || today), [data, day, today]);
+  const forecast = useMemo(
+    () => inventoryForecast(data, day || today),
+    [data, day, today],
+  );
   const shortages = forecast.items.filter((i) => i.shortage > 1e-9);
   const recipeFor = (plan) => productionRecipe(plan, data.recipes);
   const portions = pending.reduce(
@@ -841,7 +851,8 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
     setShowAdd(false);
   }
   function editPlan(plan) {
-    const order = plan.orderId && data.orders.find((entry) => entry.id === plan.orderId);
+    const order =
+      plan.orderId && data.orders.find((entry) => entry.id === plan.orderId);
     setEditing(plan.id);
     setEditDay(plan.date);
     setScheduleStatus("");
@@ -880,16 +891,32 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
           />
         </label>
       </div>
-      {scheduleStatus && <p className="positive" role="status">{scheduleStatus}</p>}
+      {scheduleStatus && (
+        <p className="positive" role="status">
+          {scheduleStatus}
+        </p>
+      )}
       {overdue.length > 0 && (
-        <details className="panel planning-form" open={day === today || undefined}>
+        <details
+          className="panel planning-form"
+          open={day === today || undefined}
+        >
           <summary>Overdue production ({overdue.length} tasks)</summary>
-          <p className="hint">Review unfinished tasks from earlier dates. You can move a task without creating a duplicate.</p>
+          <p className="hint">
+            Review unfinished tasks from earlier dates. You can move a task
+            without creating a duplicate.
+          </p>
           {overdue.slice(0, overdueLimit).map((plan) => (
             <div className="legend" key={plan.id}>
               <span>
-                <b>{recipeFor(plan)?.name || plan.recipeName || "Production task"}</b>
-                <small>{plan.date} · {plan.batches} batch(es)</small>
+                <b>
+                  {recipeFor(plan)?.name ||
+                    plan.recipeName ||
+                    "Production task"}
+                </b>
+                <small>
+                  {plan.date} · {plan.batches} batch(es)
+                </small>
               </span>
               <button className="secondary" onClick={() => editPlan(plan)}>
                 Edit task
@@ -897,7 +924,10 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
             </div>
           ))}
           {overdue.length > overdueLimit && (
-            <button className="text-button" onClick={() => setOverdueLimit((limit) => limit + 6)}>
+            <button
+              className="text-button"
+              onClick={() => setOverdueLimit((limit) => limit + 6)}
+            >
               Show more overdue tasks
             </button>
           )}
@@ -962,7 +992,12 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
             {editing && (
               <label>
                 Task date
-                <input type="date" value={editDay} required onChange={(event) => setEditDay(event.target.value)} />
+                <input
+                  type="date"
+                  value={editDay}
+                  required
+                  onChange={(event) => setEditDay(event.target.value)}
+                />
               </label>
             )}
             <RecipeSelect
@@ -973,7 +1008,8 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
             />
             {linkedOrder?.recipeId && (
               <p className="hint">
-                This task uses the linked order’s recipe. Its customer pickup stays on {linkedOrder.pickupDate}.
+                This task uses the linked order’s recipe. Its customer pickup
+                stays on {linkedOrder.pickupDate}.
               </p>
             )}
             <label>

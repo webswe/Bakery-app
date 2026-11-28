@@ -46,7 +46,12 @@ export default function BakeryTools({
         </p>
       )}
       {page === "Orders" ? (
-        <OrderQueueWorkspace data={data} act={act} navigate={navigate} context={context} />
+        <OrderQueueWorkspace
+          data={data}
+          act={act}
+          navigate={navigate}
+          context={context}
+        />
       ) : page === "Shopping list" ? (
         <Shopping data={data} act={act} initialDay={context.day} />
       ) : page === "Waste & expiry" ? (

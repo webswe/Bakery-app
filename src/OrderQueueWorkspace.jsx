@@ -14,23 +14,38 @@ export default function OrderQueueWorkspace({ data, act, navigate, context }) {
   const [visibleCount, setVisibleCount] = useState(24);
   const deferredSearch = useDeferredValue(search.trim().toLocaleLowerCase());
   const queue = useMemo(() => buildPickupQueue(data, today), [data, today]);
-  const byId = useMemo(() => new Map(queue.map((row) => [row.order.id, row])), [queue]);
+  const byId = useMemo(
+    () => new Map(queue.map((row) => [row.order.id, row])),
+    [queue],
+  );
   const selected = data.orders.find((order) => order.id === context.orderId);
   const due = queue.filter(({ order }) => pickupIsDue(order, through));
   const ready = queue.filter((row) => row.ready);
   const needsStock = queue.filter((row) => !row.stockReady);
   const needsPayment = queue.filter((row) => !row.paymentReady);
-  const needsPacking = queue.filter((row) => row.stockReady && !row.packingReady);
+  const needsPacking = queue.filter(
+    (row) => row.stockReady && !row.packingReady,
+  );
 
-  const filterRows = { open: queue, due, ready, stock: needsStock, payment: needsPayment, packing: needsPacking };
-  const orders = filter === "history"
-    ? data.orders.filter((order) => order.status !== "open").reverse()
-    : filterRows[filter].map((row) => row.order);
+  const filterRows = {
+    open: queue,
+    due,
+    ready,
+    stock: needsStock,
+    payment: needsPayment,
+    packing: needsPacking,
+  };
+  const orders =
+    filter === "history"
+      ? data.orders.filter((order) => order.status !== "open").reverse()
+      : filterRows[filter].map((row) => row.order);
   const matches = deferredSearch
     ? orders.filter((order) =>
         [order.customer, order.recipeName, order.orderNumber, order.pickupDate]
           .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase().includes(deferredSearch)),
+          .some((value) =>
+            String(value).toLocaleLowerCase().includes(deferredSearch),
+          ),
       )
     : orders;
 
@@ -43,14 +58,25 @@ export default function OrderQueueWorkspace({ data, act, navigate, context }) {
           </button>
         </div>
         <div className="recipe-grid">
-          <OrderCard order={selected} readiness={byId.get(selected.id)} act={act} data={data} navigate={navigate} />
+          <OrderCard
+            order={selected}
+            readiness={byId.get(selected.id)}
+            act={act}
+            data={data}
+            navigate={navigate}
+          />
         </div>
       </>
     );
 
   return (
     <>
-      <AcceptQuote data={data} act={act} navigate={navigate} initialQuoteId={context.quoteId} />
+      <AcceptQuote
+        data={data}
+        act={act}
+        navigate={navigate}
+        initialQuoteId={context.quoteId}
+      />
       <section className="panel planning-form order-queue-filters">
         <h2>Pickup queue</h2>
         <p className="hint">
@@ -68,11 +94,19 @@ export default function OrderQueueWorkspace({ data, act, navigate, context }) {
               }}
             >
               <option value="open">All open ({queue.length})</option>
-              <option value="due">Due through {through} ({due.length})</option>
+              <option value="due">
+                Due through {through} ({due.length})
+              </option>
               <option value="ready">Ready for pickup ({ready.length})</option>
-              <option value="stock">Needs finished stock ({needsStock.length})</option>
-              <option value="payment">Needs payment ({needsPayment.length})</option>
-              <option value="packing">Needs packing ({needsPacking.length})</option>
+              <option value="stock">
+                Needs finished stock ({needsStock.length})
+              </option>
+              <option value="payment">
+                Needs payment ({needsPayment.length})
+              </option>
+              <option value="packing">
+                Needs packing ({needsPacking.length})
+              </option>
               <option value="history">Order history</option>
             </select>
           </label>
@@ -91,7 +125,8 @@ export default function OrderQueueWorkspace({ data, act, navigate, context }) {
         </div>
       </section>
       <p className="hint order-queue-count" role="status">
-        Showing {Math.min(matches.length, visibleCount)} of {matches.length} matching orders
+        Showing {Math.min(matches.length, visibleCount)} of {matches.length}{" "}
+        matching orders
       </p>
       {matches.length ? (
         <div className="recipe-grid">
@@ -114,7 +149,10 @@ export default function OrderQueueWorkspace({ data, act, navigate, context }) {
         </p>
       )}
       {matches.length > visibleCount && (
-        <button className="secondary load-more" onClick={() => setVisibleCount((count) => count + 24)}>
+        <button
+          className="secondary load-more"
+          onClick={() => setVisibleCount((count) => count + 24)}
+        >
           Show more orders
         </button>
       )}
@@ -129,42 +167,66 @@ function AcceptQuote({ data, act, navigate, initialQuoteId }) {
   }, [data.orders, data.quotes]);
   const initial = available.find((quote) => quote.id === initialQuoteId);
   const [quoteId, setQuote] = useState(initial?.id || "");
-  const [pickupDate, setDate] = useState(() => initial?.requestedPickupDate || localDate());
+  const [pickupDate, setDate] = useState(
+    () => initial?.requestedPickupDate || localDate(),
+  );
   const [deposit, setDeposit] = useState(0);
   const [acceptedOrderId, setAcceptedOrderId] = useState("");
   return (
     <>
-      <details className="panel planning-form order-intake-panel" open={Boolean(initial) || undefined}>
+      <details
+        className="panel planning-form order-intake-panel"
+        open={Boolean(initial) || undefined}
+      >
         <summary>Accept a saved quote</summary>
         {available.length ? (
           <>
-            <p className="hint">Accept a quote to create the order and link its production task.</p>
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              let newOrderId;
-              if (act(() => {
-                const next = createOrder(data, { quoteId, pickupDate, deposit });
-                newOrderId = next.orders.at(-1).id;
-                return next;
-              })) {
-                setAcceptedOrderId(newOrderId);
-                setDeposit(0);
-                setQuote("");
-                setDate(localDate());
-              }
-            }}>
+            <p className="hint">
+              Accept a quote to create the order and link its production task.
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                let newOrderId;
+                if (
+                  act(() => {
+                    const next = createOrder(data, {
+                      quoteId,
+                      pickupDate,
+                      deposit,
+                    });
+                    newOrderId = next.orders.at(-1).id;
+                    return next;
+                  })
+                ) {
+                  setAcceptedOrderId(newOrderId);
+                  setDeposit(0);
+                  setQuote("");
+                  setDate(localDate());
+                }
+              }}
+            >
               <label>
                 Saved quote
-                <select required value={quoteId} onChange={(event) => {
-                  const id = event.target.value;
-                  setQuote(id);
-                  setDate(available.find((quote) => quote.id === id)?.requestedPickupDate || localDate());
-                  setAcceptedOrderId("");
-                }}>
+                <select
+                  required
+                  value={quoteId}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    setQuote(id);
+                    setDate(
+                      available.find((quote) => quote.id === id)
+                        ?.requestedPickupDate || localDate(),
+                    );
+                    setAcceptedOrderId("");
+                  }}
+                >
                   <option value="">Choose a quote</option>
                   {available.map((quote) => (
                     <option key={quote.id} value={quote.id}>
-                      {quote.customer || "Customer"} · {quote.snapshot.recipeName} · {money(quote.snapshot.total)}
+                      {quote.customer || "Customer"} ·{" "}
+                      {quote.snapshot.recipeName} ·{" "}
+                      {money(quote.snapshot.total)}
                     </option>
                   ))}
                 </select>
@@ -172,25 +234,46 @@ function AcceptQuote({ data, act, navigate, initialQuoteId }) {
               <div className="form-row">
                 <label>
                   Pickup date
-                  <input required type="date" value={pickupDate} onChange={(event) => setDate(event.target.value)} />
+                  <input
+                    required
+                    type="date"
+                    value={pickupDate}
+                    onChange={(event) => setDate(event.target.value)}
+                  />
                 </label>
                 <label>
                   Deposit received ($)
-                  <input required type="number" min="0" step="0.01" value={deposit} onChange={(event) => setDeposit(event.target.value)} />
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={deposit}
+                    onChange={(event) => setDeposit(event.target.value)}
+                  />
                 </label>
               </div>
-              <button className="primary" disabled={!quoteId}>Accept quote & plan production</button>
+              <button className="primary" disabled={!quoteId}>
+                Accept quote & plan production
+              </button>
             </form>
           </>
         ) : (
           <p className="hint">There are no quotes waiting to be accepted.</p>
         )}
-        <button className="text-button" onClick={() => navigate("Quotes")}>Create a quote</button>
+        <button className="text-button" onClick={() => navigate("Quotes")}>
+          Create a quote
+        </button>
       </details>
       {acceptedOrderId && (
         <div className="planning-actions">
-          <p className="positive" role="status">Order and production task created.</p>
-          <button className="secondary" onClick={() => navigate("Orders", { orderId: acceptedOrderId })}>
+          <p className="positive" role="status">
+            Order and production task created.
+          </p>
+          <button
+            className="secondary"
+            onClick={() => navigate("Orders", { orderId: acceptedOrderId })}
+          >
             View order
           </button>
         </div>
@@ -200,16 +283,21 @@ function AcceptQuote({ data, act, navigate, initialQuoteId }) {
 }
 
 function PickupStatus({ row }) {
-  if (row.ready) return <p className="positive order-ready">Ready for pickup</p>;
+  if (row.ready)
+    return <p className="positive order-ready">Ready for pickup</p>;
   return (
     <ul className="order-queue-status" aria-label="Pickup readiness">
       <li className={row.stockReady ? "pill" : "pill order-needs-attention"}>
-        {row.stockReady ? "Finished stock covered" : `${Number(row.stockShort.toFixed(3))} portions short`}
+        {row.stockReady
+          ? "Finished stock covered"
+          : `${Number(row.stockShort.toFixed(3))} portions short`}
       </li>
       <li className={row.paymentReady ? "pill" : "pill order-needs-attention"}>
         {row.paymentReady ? "Paid" : `${money(row.balanceDue)} due`}
       </li>
-      <li className="pill">Packing {row.packingDone}/{row.packingTotal}</li>
+      <li className="pill">
+        Packing {row.packingDone}/{row.packingTotal}
+      </li>
     </ul>
   );
 }
@@ -256,47 +344,52 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
       {o.status === "open" && (
         <>
           <div className="planning-actions order-card-actions">
-          <button
-            className="secondary"
-            onClick={() => navigate("Packing", { orderId: o.id })}
-          >
-            Packing checklist
-          </button>
-          <button
-            className="secondary"
-            onClick={() => navigate("Pickup windows", { orderId: o.id })}
-          >
-            {pickupSlot ? "View pickup confirmation" : "Assign pickup window"}
-          </button>
-          {linkedTask && (
             <button
               className="secondary"
-              onClick={() =>
-                navigate("Daily planner", {
-                  orderId: o.id,
-                  day: linkedTask.date,
-                })
-              }
+              onClick={() => navigate("Packing", { orderId: o.id })}
             >
-              View linked production
+              Packing checklist
             </button>
-          )}
-          <button
-            className="secondary"
-            onClick={() => navigate("Payments", { orderId: o.id })}
-          >
-            Record payment or refund
-          </button>
+            <button
+              className="secondary"
+              onClick={() => navigate("Pickup windows", { orderId: o.id })}
+            >
+              {pickupSlot ? "View pickup confirmation" : "Assign pickup window"}
+            </button>
+            {linkedTask && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  navigate("Daily planner", {
+                    orderId: o.id,
+                    day: linkedTask.date,
+                  })
+                }
+              >
+                View linked production
+              </button>
+            )}
+            <button
+              className="secondary"
+              onClick={() => navigate("Payments", { orderId: o.id })}
+            >
+              Record payment or refund
+            </button>
           </div>
           <div className="planning-actions">
             <button
               className="primary"
               disabled={!canFulfill}
-              title={canFulfill ? undefined : "Collect payment and record enough finished stock to fulfill this order."}
+              title={
+                canFulfill
+                  ? undefined
+                  : "Collect payment and record enough finished stock to fulfill this order."
+              }
               onClick={() => {
-                const message = readiness && !readiness.stockReady
-                  ? "The pickup estimate shows a stock shortage. Check counted stock and batch dates before fulfilling. This records one sale and deducts finished stock. Continue?"
-                  : "Fulfill this order? Finished stock will be deducted and one sale recorded.";
+                const message =
+                  readiness && !readiness.stockReady
+                    ? "The pickup estimate shows a stock shortage. Check counted stock and batch dates before fulfilling. This records one sale and deducts finished stock. Continue?"
+                    : "Fulfill this order? Finished stock will be deducted and one sale recorded.";
                 if (confirm(message))
                   act(() => updateOrder(data, o.id, "fulfill"));
               }}
@@ -312,28 +405,32 @@ function OrderCard({ order: o, readiness, act, data, navigate }) {
             >
               Print invoice or pickup slip
             </button>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              act(() =>
-                updateOrder(data, o.id, "reschedule", { pickupDate: day }),
-              );
-            }}
-          >
-            <label>
-              New pickup date
-              <input
-                required
-                type="date"
-                value={day}
-                onChange={(e) => setDay(e.target.value)}
-              />
-            </label>
-            {pickupSlot && day !== o.pickupDate && (
-              <p className="hint">Changing the pickup date clears the current time window.</p>
-            )}
-            <button className="secondary" disabled={day === o.pickupDate}>Reschedule</button>
-          </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                act(() =>
+                  updateOrder(data, o.id, "reschedule", { pickupDate: day }),
+                );
+              }}
+            >
+              <label>
+                New pickup date
+                <input
+                  required
+                  type="date"
+                  value={day}
+                  onChange={(e) => setDay(e.target.value)}
+                />
+              </label>
+              {pickupSlot && day !== o.pickupDate && (
+                <p className="hint">
+                  Changing the pickup date clears the current time window.
+                </p>
+              )}
+              <button className="secondary" disabled={day === o.pickupDate}>
+                Reschedule
+              </button>
+            </form>
             <button
               className="text-button"
               onClick={() => {

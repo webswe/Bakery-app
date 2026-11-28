@@ -11,7 +11,12 @@ import {
   wasteAnalysis,
 } from "./ownerOps.js";
 import { lotAlerts } from "./inventoryLots.js";
-import { localDate, productionRecipe, productionRecipeSnapshot, savePlan } from "./planning.js";
+import {
+  localDate,
+  productionRecipe,
+  productionRecipeSnapshot,
+  savePlan,
+} from "./planning.js";
 import "./CalendarEditing.css";
 import { createLock, verifyPin } from "./security.js";
 import { addDays } from "./productLots.js";
@@ -439,12 +444,17 @@ function Calendar({ data, act, navigate }) {
   const [year, monthNumber] = month.split("-").map(Number);
   const days = new Date(year, monthNumber, 0).getDate();
   const start = new Date(year, monthNumber - 1, 1).getDay();
-  const editingTask = data.productionPlans.find((plan) => plan.id === editingId);
-  const linkedOrder = editingTask?.orderId && data.orders.find((order) => order.id === editingTask.orderId);
+  const editingTask = data.productionPlans.find(
+    (plan) => plan.id === editingId,
+  );
+  const linkedOrder =
+    editingTask?.orderId &&
+    data.orders.find((order) => order.id === editingTask.orderId);
   const beginEdit = (planId) => {
     const plan = data.productionPlans.find((item) => item.id === planId);
     if (!plan || plan.status !== "planned") return;
-    const order = plan.orderId && data.orders.find((entry) => entry.id === plan.orderId);
+    const order =
+      plan.orderId && data.orders.find((entry) => entry.id === plan.orderId);
     setEditingId(plan.id);
     setDraft({
       date: plan.date,
@@ -553,7 +563,8 @@ function Calendar({ data, act, navigate }) {
             </div>
             {linkedOrder?.recipeId && (
               <p className="hint">
-                This task uses the linked order’s recipe. Its customer pickup stays on {linkedOrder.pickupDate}.
+                This task uses the linked order’s recipe. Its customer pickup
+                stays on {linkedOrder.pickupDate}.
               </p>
             )}
             <label>

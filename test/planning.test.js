@@ -295,10 +295,26 @@ test("switching a planned recipe keeps the forecast, completed lot, and stock on
     lines: [{ itemId: "box", amount: 4, unit: "each" }],
   });
   const planDate = "2026-11-28";
-  const original = savePlan(data, { recipeId: "dessert", date: planDate, batches: 1 }, "task");
-  const switched = savePlan(original, { recipeId: "mini-box", date: planDate, batches: 1 }, "task");
-  assert.equal(switched.productionPlans[0].recipeSnapshot.recipe.id, "mini-box");
-  assert.equal(inventoryForecast(switched, planDate).items.find((item) => item.id === "milk").remaining, 2);
+  const original = savePlan(
+    data,
+    { recipeId: "dessert", date: planDate, batches: 1 },
+    "task",
+  );
+  const switched = savePlan(
+    original,
+    { recipeId: "mini-box", date: planDate, batches: 1 },
+    "task",
+  );
+  assert.equal(
+    switched.productionPlans[0].recipeSnapshot.recipe.id,
+    "mini-box",
+  );
+  assert.equal(
+    inventoryForecast(switched, planDate).items.find(
+      (item) => item.id === "milk",
+    ).remaining,
+    2,
+  );
   const done = completePlan(switched, "task");
   assert.equal(done.items.find((item) => item.id === "milk").stock, 2);
   assert.equal(done.products["mini-box"].quantity, 4);
@@ -316,7 +332,11 @@ test("legacy mismatched snapshots are repaired and order-linked plans keep the o
     lines: [{ itemId: "box", amount: 1, unit: "each" }],
   });
   const day = "2026-11-28";
-  const original = savePlan(data, { recipeId: "dessert", date: day, batches: 1 }, "task");
+  const original = savePlan(
+    data,
+    { recipeId: "dessert", date: day, batches: 1 },
+    "task",
+  );
   const damaged = {
     ...original,
     productionPlans: [{ ...original.productionPlans[0], recipeId: "other" }],
@@ -332,8 +352,18 @@ test("legacy mismatched snapshots are repaired and order-linked plans keep the o
     productionPlans: [{ ...original.productionPlans[0], orderId: "order" }],
   };
   const input = { recipeId: "other", date: day, batches: 1 };
-  assert.throws(() => savePlan(orderData, input, "task"), /linked order’s recipe/);
-  const moved = savePlan(orderData, { ...input, recipeId: "dessert", date: "2026-11-29" }, "task");
-  assert.equal(moved.productionPlans[0].recipeSnapshot, original.productionPlans[0].recipeSnapshot);
+  assert.throws(
+    () => savePlan(orderData, input, "task"),
+    /linked order’s recipe/,
+  );
+  const moved = savePlan(
+    orderData,
+    { ...input, recipeId: "dessert", date: "2026-11-29" },
+    "task",
+  );
+  assert.equal(
+    moved.productionPlans[0].recipeSnapshot,
+    original.productionPlans[0].recipeSnapshot,
+  );
   assert.equal(moved.productionPlans[0].orderId, "order");
 });

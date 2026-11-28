@@ -14,7 +14,13 @@ import {
 import { money } from "./uiFormatters.js";
 const qty = (value) => Number((value || 0).toFixed(2));
 
-export default function OwnerEnhancements({ data, save, page, navigate, orderId }) {
+export default function OwnerEnhancements({
+  data,
+  save,
+  page,
+  navigate,
+  orderId,
+}) {
   const [error, setError] = useState("");
   const act = (operation) => {
     try {
@@ -199,7 +205,9 @@ function Packing({ data, act, navigate, orderId }) {
   const focused = orderId && openOrders.find((order) => order.id === orderId);
   const orders = focused
     ? [focused]
-    : openOrders.sort((a, b) => String(a.pickupDate || "").localeCompare(String(b.pickupDate || "")));
+    : openOrders.sort((a, b) =>
+        String(a.pickupDate || "").localeCompare(String(b.pickupDate || "")),
+      );
   return (
     <>
       <div className="planning-toolbar">
@@ -209,7 +217,10 @@ function Packing({ data, act, navigate, orderId }) {
         </div>
         {focused ? (
           <div className="planning-actions">
-            <button className="secondary" onClick={() => navigate("Orders", { orderId })}>
+            <button
+              className="secondary"
+              onClick={() => navigate("Orders", { orderId })}
+            >
               Back to order
             </button>
             <button className="text-button" onClick={() => navigate("Packing")}>

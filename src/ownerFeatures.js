@@ -138,7 +138,9 @@ export const packingSteps = [
 ];
 
 export function completedPackingSteps(order) {
-  const checked = Array.isArray(order.packingChecklist) ? order.packingChecklist : [];
+  const checked = Array.isArray(order.packingChecklist)
+    ? order.packingChecklist
+    : [];
   return packingSteps.filter((step) => checked.includes(step));
 }
 

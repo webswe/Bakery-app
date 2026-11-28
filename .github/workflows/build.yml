@@ -18,14 +18,6 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - name: Capture formatted pickup queue changes
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          npx prettier --write src/pickupQueue.js src/planning.js src/bakeryOperations.js src/ownerToolkit.js src/businessIntelligence.js src/business.js src/BakeryTools.jsx src/OrderQueueWorkspace.jsx src/OrderQueueStyles.css src/Dashboard.jsx src/main.jsx src/OwnerEnhancements.jsx src/OwnerWorkspace.jsx src/PlanningWorkspace.jsx src/ownerFeatures.js test/pickupQueue.test.js test/planning.test.js
-          echo PICKUP_DIFF_BEGIN
-          git --no-pager diff --no-color -- src/pickupQueue.js src/planning.js src/bakeryOperations.js src/ownerToolkit.js src/businessIntelligence.js src/business.js src/BakeryTools.jsx src/OrderQueueWorkspace.jsx src/OrderQueueStyles.css src/Dashboard.jsx src/main.jsx src/OwnerEnhancements.jsx src/OwnerWorkspace.jsx src/PlanningWorkspace.jsx src/ownerFeatures.js test/pickupQueue.test.js test/planning.test.js
-          echo PICKUP_DIFF_END
       - run: npm test
       - run: npm run format:check
       - run: npm run build

@@ -161,12 +161,15 @@ export function productionRecipeSnapshot(plan) {
 }
 
 export function productionRecipe(plan, recipes) {
-  return productionRecipeSnapshot(plan)?.recipe ||
-    recipes.find((recipe) => recipe.id === plan.recipeId);
+  return (
+    productionRecipeSnapshot(plan)?.recipe ||
+    recipes.find((recipe) => recipe.id === plan.recipeId)
+  );
 }
 
 function checkLinkedRecipe(data, orderId, recipeId) {
-  const order = orderId && (data.orders || []).find((entry) => entry.id === orderId);
+  const order =
+    orderId && (data.orders || []).find((entry) => entry.id === orderId);
   if (order?.recipeId && order.recipeId !== recipeId)
     throw Error("Use the linked order’s recipe for this production task.");
 }
@@ -197,9 +200,10 @@ export function savePlan(data, input, id) {
   checkLinkedRecipe(data, orderId, recipe.id);
   if (input.recipeSnapshot && input.recipeSnapshot.recipe?.id !== recipe.id)
     throw Error("The recipe snapshot does not match the selected recipe.");
-  const existingSnapshot = previous?.recipeId === recipe.id
-    ? productionRecipeSnapshot(previous)
-    : null;
+  const existingSnapshot =
+    previous?.recipeId === recipe.id
+      ? productionRecipeSnapshot(previous)
+      : null;
   const plan = {
     ...previous,
     ...input,
@@ -208,7 +212,10 @@ export function savePlan(data, input, id) {
     date: date(input.date),
     id: id || crypto.randomUUID(),
     status: "planned",
-    recipeSnapshot: input.recipeSnapshot || existingSnapshot || captureProductionRecipe(data, recipe),
+    recipeSnapshot:
+      input.recipeSnapshot ||
+      existingSnapshot ||
+      captureProductionRecipe(data, recipe),
   };
   return {
     ...data,
@@ -221,8 +228,10 @@ export function completePlan(data, id) {
     throw Error("This plan is no longer pending.");
   checkLinkedRecipe(data, plan.orderId, plan.recipeId);
   const recipe = productionRecipe(plan, data.recipes);
-  if (!recipe) throw Error("Choose an existing recipe before completing production.");
-  const snapshot = productionRecipeSnapshot(plan) || captureProductionRecipe(data, recipe);
+  if (!recipe)
+    throw Error("Choose an existing recipe before completing production.");
+  const snapshot =
+    productionRecipeSnapshot(plan) || captureProductionRecipe(data, recipe);
   const snapshotItems = snapshot.items?.filter(Boolean);
   const next = produce(
     data,

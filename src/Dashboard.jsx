@@ -66,7 +66,9 @@ export default function Dashboard({ data, month, save, navigate }) {
   const day = localDay();
   const tasks = taskSummary(data, day);
   const duePickups = data.orders.filter((order) => pickupIsDue(order, day));
-  const overduePickups = duePickups.filter((order) => order.pickupDate < day).length;
+  const overduePickups = duePickups.filter(
+    (order) => order.pickupDate < day,
+  ).length;
   const receivables = data.sales.filter((sale) =>
     ["unpaid", "partial"].includes(sale.paymentStatus),
   );
@@ -504,15 +506,16 @@ export default function Dashboard({ data, month, save, navigate }) {
                 "Orders",
                 duePickups.length,
                 "Pickups due",
-                overduePickups ? `${overduePickups} overdue · review today’s queue` : "Open the queue through today",
+                overduePickups
+                  ? `${overduePickups} overdue · review today’s queue`
+                  : "Open the queue through today",
                 { day },
               ],
               [
                 "Daily planner",
                 data.productionPlans
                   .filter(
-                    (plan) =>
-                      plan.status === "planned" && plan.date <= day,
+                    (plan) => plan.status === "planned" && plan.date <= day,
                   )
                   .reduce((total, plan) => total + plan.batches, 0),
                 "Batches due",
