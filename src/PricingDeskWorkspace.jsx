@@ -20,8 +20,18 @@ const quantity = (value) =>
         maximumFractionDigits: 1,
       }).format(value);
 
-export default function PricingDeskWorkspace({ data, save, navigate }) {
-  const [recipeId, setRecipeId] = useState(data.recipes[0]?.id || "");
+export default function PricingDeskWorkspace({
+  data,
+  save,
+  navigate,
+  initialRecipeId,
+}) {
+  const [recipeId, setRecipeId] = useState(
+    () =>
+      data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id ||
+      data.recipes[0]?.id ||
+      "",
+  );
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const [form, setForm] = useState(() => pricingDeskDefaults(data, recipeId));
   const [status, setStatus] = useState("");
@@ -310,6 +320,24 @@ export default function PricingDeskWorkspace({ data, save, navigate }) {
               >
                 Apply {money(report.plan.suggestedSale)} to recipe
               </button>
+              <div className="planning-actions">
+                <button
+                  className="text-button"
+                  onClick={() => navigate("Price preview", { recipeId })}
+                >
+                  Compare a menu price
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => navigate("Quotes", { recipeId })}
+                >
+                  Quote this recipe
+                </button>
+              </div>
+              <p className="hint">
+                Menu prices are for repeat sales. A custom quote uses the number
+                of full batches needed for that request.
+              </p>
               {status && (
                 <p className="positive" role="status">
                   {status}

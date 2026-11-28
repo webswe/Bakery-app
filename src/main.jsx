@@ -261,11 +261,10 @@ function App() {
     readRecentPages(localStorage),
   );
   const quickNav = useRef(null);
-  const [page, setPage] = useState(() => readRoute(window.location.hash).page),
-    [routeContext, setRouteContext] = useState(
-      () => readRoute(window.location.hash).context,
-    ),
-    [modal, setModal] = useState(null),
+  const [route, setRoute] = useState(() => readRoute(window.location.hash));
+  const { page, context: routeContext } = route;
+  const routeKey = routeHash(page, routeContext);
+  const [modal, setModal] = useState(null),
     [modalDirty, setModalDirty] = useState(false),
     [modalDraftSaved, setModalDraftSaved] = useState(null),
     [error, setError] = useState(""),
@@ -286,18 +285,17 @@ function App() {
       return;
     setModal(null);
     setModalDirty(false);
-    setPage(nextPage);
-    setRouteContext(context);
+    const hash = routeHash(nextPage, context);
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    setRoute(readRoute(hash));
     setError("");
-    window.location.hash = routeHash(nextPage, context);
   }
   useEffect(() => {
     const handle = () => {
       const route = readRoute(window.location.hash);
       setModal(null);
       setModalDirty(false);
-      setPage(route.page);
-      setRouteContext(route.context);
+      setRoute(route);
       setError("");
     };
     window.addEventListener("hashchange", handle);
@@ -309,7 +307,7 @@ function App() {
       .querySelector('.workspace-tabs [aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "center" });
     window.scrollTo(0, 0);
-  }, [page]);
+  }, [routeKey]);
   useEffect(() => {
     writeOptionalStorage(
       localStorage,
@@ -757,7 +755,14 @@ function App() {
       className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
       onPointerDownCapture={recoverTextFieldFocus}
     >
-      <a className="skip-link" href="#workspace-title">
+      <a
+        className="skip-link"
+        href="#workspace-title"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("workspace-title")?.focus();
+        }}
+      >
         Skip to workspace content
       </a>
       <aside>
@@ -974,26 +979,22 @@ function App() {
             navigate={navigate}
             onUnpin={togglePinnedPage}
           />
-          {info.next && appearance.showTips && (
-            <div className="workflow-handoff">
-              <span>
-                {page === "Quotes"
-                  ? "Customer accepted a quote? Create an order from its saved card."
-                  : page === "Orders"
-                    ? "Accepted orders create production tasks automatically."
-                    : page === "Shopping list"
-                      ? "After shopping, receive packages to update on-hand stock."
-                      : `Next in ${sectionFor(info.next).name}`}
-              </span>
-              <button
-                className="text-button"
-                onClick={() => navigate(info.next)}
-              >
-                {info.nextLabel}
-                <ArrowUpRight size={15} />
-              </button>
-            </div>
-          )}
+          {info.next &&
+            appearance.showTips &&
+            (page !== "Orders" || !routeContext.orderId) && (
+              <div className="workflow-handoff">
+                <span>
+                  {info.nextMessage || `Next in ${sectionFor(info.next).name}`}
+                </span>
+                <button
+                  className="text-button"
+                  onClick={() => navigate(info.next)}
+                >
+                  {info.nextLabel}
+                  <ArrowUpRight size={15} />
+                </button>
+              </div>
+            )}
           {page === "Tutorial" ? (
             <TutorialWorkspace
               navigate={navigate}
@@ -1037,15 +1038,21 @@ function App() {
               "Price preview",
             ].includes(page) ? (
             <HomeBakeryToolsWorkspace
-              key={page + routeContext.orderId}
+              key={routeKey}
               page={page}
               data={data}
               save={save}
               navigate={navigate}
-              orderId={routeContext.orderId}
+              context={routeContext}
             />
           ) : page === "Pricing desk" ? (
-            <PricingDeskWorkspace data={data} save={save} navigate={navigate} />
+            <PricingDeskWorkspace
+              key={routeKey}
+              data={data}
+              save={save}
+              navigate={navigate}
+              initialRecipeId={routeContext.recipeId}
+            />
           ) : page === "Start a bakery" ? (
             <HomeBakeryLaunchWorkspace
               data={data}
@@ -1116,7 +1123,9 @@ function App() {
               "Security",
             ].includes(page) ? (
             <OwnerWorkspace
-              key={page}
+              key={routeKey}
+              navigate={navigate}
+              context={routeContext}
               data={data}
               save={save}
               page={page}
@@ -1159,7 +1168,7 @@ function App() {
               "Backups",
             ].includes(page) ? (
             <BakeryTools
-              key={page + (routeContext.quoteId || "")}
+              key={routeKey}
               data={data}
               save={save}
               page={page}
@@ -1172,7 +1181,7 @@ function App() {
               page,
             ) ? (
             <PlanningWorkspace
-              key={page}
+              key={routeKey}
               data={data}
               save={save}
               open={open}
@@ -1368,6 +1377,7 @@ function App() {
           ) : (
             <CatalogWorkspace
               data={data}
+              navigate={navigate}
               page={page}
               open={open}
               recipeCost={cost}

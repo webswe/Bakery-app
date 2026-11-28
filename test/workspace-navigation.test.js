@@ -36,3 +36,25 @@ test("quote handoffs round trip safely and invalid addresses recover to Overview
   ])
     assert.equal(readRoute(hash).page, "Overview");
 });
+
+test("workflow handoffs retain the recipe, whole portions and selected production day", () => {
+  const context = {
+    quoteId: "",
+    orderId: "ord&7",
+    customerId: "",
+    recipeId: "recipe #2",
+    portions: 24,
+    day: "2028-02-29",
+  };
+  const hash = routeHash("Quotes", context);
+  const route = readRoute(hash);
+  assert.deepEqual(route, { page: "Quotes", context });
+  assert.equal(routeHash(route.page, route.context), hash);
+  assert.deepEqual(
+    readRoute("#page=Daily+planner&day=2027-02-29&portions=2.5"),
+    {
+      page: "Daily planner",
+      context: { quoteId: "", orderId: "", customerId: "" },
+    },
+  );
+});

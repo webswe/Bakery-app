@@ -17,6 +17,7 @@ function CatalogWorkspace({
   open,
   recipeCost,
   save,
+  navigate,
   removeRecipe,
 }) {
   const storageKey = `bakery-ledger-catalog-${page.toLocaleLowerCase().replaceAll(" ", "-")}`;
@@ -117,6 +118,7 @@ function CatalogWorkspace({
           data={data}
           save={save}
           removeRecipe={removeRecipe}
+          navigate={navigate}
           selected={selected}
           toggle={toggle}
         />
@@ -162,6 +164,7 @@ const RecipeResults = memo(function RecipeResults({
   save,
   selected,
   toggle,
+  navigate,
   removeRecipe,
 }) {
   return (
@@ -306,6 +309,14 @@ const RecipeResults = memo(function RecipeResults({
                 onClick={() => open("recipe", recipe)}
               >
                 Edit recipe <ArrowUpRight size={16} />
+              </button>
+              <button
+                className="text-button"
+                onClick={() =>
+                  navigate("Pricing desk", { recipeId: recipe.id })
+                }
+              >
+                Price recipe
               </button>
               <button
                 className="text-button"
