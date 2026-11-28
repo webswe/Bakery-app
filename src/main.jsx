@@ -1105,10 +1105,12 @@ function App() {
               "Seasonal plans",
             ].includes(page) ? (
             <OwnerEnhancements
+              key={routeKey}
               data={data}
               save={save}
               page={page}
               navigate={navigate}
+              orderId={routeContext.orderId}
             />
           ) : [
               "Calendar",

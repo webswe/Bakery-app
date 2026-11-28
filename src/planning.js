@@ -152,59 +152,85 @@ export function saveQuote(data, input, id) {
     ],
   };
 }
+export function productionRecipeSnapshot(plan) {
+  const snapshot = plan.recipeSnapshot;
+  if (!snapshot?.recipe) return null;
+  return plan.status === "completed" || snapshot.recipe.id === plan.recipeId
+    ? snapshot
+    : null;
+}
+
+export function productionRecipe(plan, recipes) {
+  return productionRecipeSnapshot(plan)?.recipe ||
+    recipes.find((recipe) => recipe.id === plan.recipeId);
+}
+
+function checkLinkedRecipe(data, orderId, recipeId) {
+  const order = orderId && (data.orders || []).find((entry) => entry.id === orderId);
+  if (order?.recipeId && order.recipeId !== recipeId)
+    throw Error("Use the linked order’s recipe for this production task.");
+}
+
+export function captureProductionRecipe(data, recipe) {
+  return {
+    capturedAt: new Date().toISOString(),
+    recipe: structuredClone(recipe),
+    items: recipe.lines.map((line) => {
+      const item = data.items.find((entry) => entry.id === line.itemId);
+      return item ? structuredClone(item) : null;
+    }),
+    batchCost: fullCost(recipe, data.items, data.settings),
+    settings: structuredClone(data.settings),
+  };
+}
+
 export function savePlan(data, input, id) {
   const recipe = data.recipes.find((r) => r.id === input.recipeId);
   if (!recipe) throw Error("Choose a recipe.");
   const batches = number(input.batches, "Batches", 1);
-  if (!Number.isInteger(batches)) throw Error("Enter whole batches.");
-  if (
-    id &&
-    (data.productionPlans || []).find((p) => p.id === id)?.status ===
-      "completed"
-  )
+  if (!Number.isSafeInteger(batches)) throw Error("Enter whole batches.");
+  const plans = data.productionPlans || [];
+  const previous = plans.find((plan) => plan.id === id);
+  if (previous?.status === "completed")
     throw Error("Completed production cannot be edited.");
+  const orderId = previous?.orderId || input.orderId;
+  checkLinkedRecipe(data, orderId, recipe.id);
+  if (input.recipeSnapshot && input.recipeSnapshot.recipe?.id !== recipe.id)
+    throw Error("The recipe snapshot does not match the selected recipe.");
+  const existingSnapshot = previous?.recipeId === recipe.id
+    ? productionRecipeSnapshot(previous)
+    : null;
   const plan = {
-    ...(data.productionPlans || []).find((p) => p.id === id),
+    ...previous,
     ...input,
+    ...(orderId && { orderId }),
     batches,
     date: date(input.date),
     id: id || crypto.randomUUID(),
     status: "planned",
-    recipeSnapshot: input.recipeSnapshot ||
-      (data.productionPlans || []).find((p) => p.id === id)?.recipeSnapshot || {
-        capturedAt: new Date().toISOString(),
-        recipe: structuredClone(recipe),
-        items: recipe.lines.map((line) => {
-          const item = data.items.find((i) => i.id === line.itemId);
-          return item ? structuredClone(item) : null;
-        }),
-        batchCost: fullCost(recipe, data.items, data.settings),
-        settings: structuredClone(data.settings),
-      },
+    recipeSnapshot: input.recipeSnapshot || existingSnapshot || captureProductionRecipe(data, recipe),
   };
   return {
     ...data,
-    productionPlans: [
-      ...(data.productionPlans || []).filter((p) => p.id !== plan.id),
-      plan,
-    ],
+    productionPlans: [...plans.filter((p) => p.id !== plan.id), plan],
   };
 }
 export function completePlan(data, id) {
   const plan = (data.productionPlans || []).find((p) => p.id === id);
   if (!plan || plan.status !== "planned")
     throw Error("This plan is no longer pending.");
-  const recipe =
-    plan.recipeSnapshot?.recipe ||
-    data.recipes.find((r) => r.id === plan.recipeId);
-  const snapshotItems = plan.recipeSnapshot?.items?.filter(Boolean);
+  checkLinkedRecipe(data, plan.orderId, plan.recipeId);
+  const recipe = productionRecipe(plan, data.recipes);
+  if (!recipe) throw Error("Choose an existing recipe before completing production.");
+  const snapshot = productionRecipeSnapshot(plan) || captureProductionRecipe(data, recipe);
+  const snapshotItems = snapshot.items?.filter(Boolean);
   const next = produce(
     data,
     plan.recipeId,
     plan.batches,
     recipe,
     snapshotItems,
-    plan.recipeSnapshot?.batchCost,
+    snapshot.batchCost,
     {
       productionDate: plan.date,
       productionPlanId: plan.id,
@@ -219,6 +245,7 @@ export function completePlan(data, id) {
             ...p,
             status: "completed",
             completedAt: new Date().toISOString(),
+            recipeSnapshot: snapshot,
             recipeName: recipe.name,
             producedPortions: recipe.yield * p.batches,
           }
@@ -238,12 +265,11 @@ export function inventoryForecast(data, through = localDate()) {
       date(p.date);
       if (!Number.isInteger(p.batches) || p.batches < 1)
         throw Error("Invalid batch count");
-      const recipe =
-        p.recipeSnapshot?.recipe ||
-        data.recipes.find((r) => r.id === p.recipeId);
+      const snapshot = productionRecipeSnapshot(p);
+      const recipe = productionRecipe(p, data.recipes);
       if (!recipe || !recipe.lines.length)
         throw Error("Recipe is missing or empty");
-      const snapshotItems = p.recipeSnapshot?.items?.filter(Boolean);
+      const snapshotItems = snapshot?.items?.filter(Boolean);
       const planningItems = snapshotItems?.length
         ? data.items.map((item) => ({
             ...item,

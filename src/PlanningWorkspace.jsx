@@ -10,6 +10,8 @@ import {
   acceptedQuoteIds,
   localDate,
   inventoryForecast,
+  productionRecipe,
+  productionRecipeSnapshot,
   removeQuote,
   quoteCalculation,
   saveQuote,
@@ -277,11 +279,16 @@ function InventoryDashboard({ data, open }) {
   );
 }
 
-function RecipeSelect({ data, value, onChange }) {
+function RecipeSelect({ data, value, onChange, disabled = false }) {
   return (
     <label>
       Dessert / recipe
-      <select value={value} onChange={(e) => onChange(e.target.value)} required>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        required
+      >
         <option value="">Choose a recipe</option>
         {data.recipes.map((r) => (
           <option key={r.id} value={r.id}>
@@ -791,12 +798,25 @@ function QuoteStudio({ data, act, navigate, context }) {
 function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
   const [day, setDay] = useState(() => initialDay || localDate()),
     [editing, setEditing] = useState(null),
+    [editDay, setEditDay] = useState(""),
+    [scheduleStatus, setScheduleStatus] = useState(""),
+    [overdueLimit, setOverdueLimit] = useState(6),
     [recipeId, setRecipeId] = useState(data.recipes[0]?.id || ""),
     [batches, setBatches] = useState(1),
     [notes, setNotes] = useState(""),
     [editNotice, setEditNotice] = useState(""),
     [showAdd, setShowAdd] = useState(false);
   const editorRef = useRef(null);
+  const today = localDate();
+  const overdue = useMemo(
+    () => data.productionPlans
+      .filter((plan) => plan.status === "planned" && plan.date < today && plan.date !== day)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    [data.productionPlans, day, today],
+  );
+  const editingTask = editing && data.productionPlans.find((plan) => plan.id === editing);
+  const linkedOrder = editingTask?.orderId && data.orders.find((order) => order.id === editingTask.orderId);
+  const targetDay = editing ? editDay : day;
   const plans = data.productionPlans.filter((p) => p.date === day);
   const linkedTasks = orderId
     ? plans.filter((plan) => plan.orderId === orderId)
@@ -805,26 +825,28 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
     ? [...linkedTasks, ...plans.filter((plan) => plan.orderId !== orderId)]
     : plans;
   const pending = plans.filter((p) => p.status === "planned");
-  const forecast = inventoryForecast(data, day || localDate());
+  const forecast = useMemo(() => inventoryForecast(data, day || today), [data, day, today]);
   const shortages = forecast.items.filter((i) => i.shortage > 1e-9);
-  const recipeFor = (plan) =>
-    plan.recipeSnapshot?.recipe ||
-    data.recipes.find((recipe) => recipe.id === plan.recipeId);
+  const recipeFor = (plan) => productionRecipe(plan, data.recipes);
   const portions = pending.reduce(
     (sum, plan) => sum + (recipeFor(plan)?.yield || 0) * plan.batches,
     0,
   );
   function reset() {
     setEditing(null);
+    setEditDay("");
     setBatches(1);
     setNotes("");
     setEditNotice("");
     setShowAdd(false);
   }
   function editPlan(plan) {
+    const order = plan.orderId && data.orders.find((entry) => entry.id === plan.orderId);
     setEditing(plan.id);
+    setEditDay(plan.date);
+    setScheduleStatus("");
     setShowAdd(true);
-    setRecipeId(plan.recipeId);
+    setRecipeId(order?.recipeId || plan.recipeId);
     setBatches(plan.batches);
     setNotes(plan.notes || "");
     setEditNotice(
@@ -851,12 +873,36 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
             value={day}
             onChange={(e) => {
               setDay(e.target.value);
+              setScheduleStatus("");
               reset();
             }}
             required
           />
         </label>
       </div>
+      {scheduleStatus && <p className="positive" role="status">{scheduleStatus}</p>}
+      {overdue.length > 0 && (
+        <details className="panel planning-form" open={day === today || undefined}>
+          <summary>Overdue production ({overdue.length} tasks)</summary>
+          <p className="hint">Review unfinished tasks from earlier dates. You can move a task without creating a duplicate.</p>
+          {overdue.slice(0, overdueLimit).map((plan) => (
+            <div className="legend" key={plan.id}>
+              <span>
+                <b>{recipeFor(plan)?.name || plan.recipeName || "Production task"}</b>
+                <small>{plan.date} · {plan.batches} batch(es)</small>
+              </span>
+              <button className="secondary" onClick={() => editPlan(plan)}>
+                Edit task
+              </button>
+            </div>
+          ))}
+          {overdue.length > overdueLimit && (
+            <button className="text-button" onClick={() => setOverdueLimit((limit) => limit + 6)}>
+              Show more overdue tasks
+            </button>
+          )}
+        </details>
+      )}
       <div className="stats planning-stats">
         {[
           ["Pending batches", pending.reduce((n, p) => n + p.batches, 0)],
@@ -896,12 +942,16 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
                 act(() =>
                   savePlan(
                     data,
-                    { date: day, recipeId, batches: +batches, notes },
+                    { date: targetDay, recipeId, batches: +batches, notes },
                     editing,
                   ),
                 )
-              )
+              ) {
+                if (editing && targetDay !== editingTask?.date)
+                  setScheduleStatus(`Production task moved to ${targetDay}.`);
+                if (targetDay !== day) setDay(targetDay);
                 reset();
+              }
             }}
           >
             {editNotice && (
@@ -909,7 +959,23 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
                 {editNotice}
               </p>
             )}
-            <RecipeSelect data={data} value={recipeId} onChange={setRecipeId} />
+            {editing && (
+              <label>
+                Task date
+                <input type="date" value={editDay} required onChange={(event) => setEditDay(event.target.value)} />
+              </label>
+            )}
+            <RecipeSelect
+              data={data}
+              value={recipeId}
+              onChange={setRecipeId}
+              disabled={Boolean(linkedOrder?.recipeId)}
+            />
+            {linkedOrder?.recipeId && (
+              <p className="hint">
+                This task uses the linked order’s recipe. Its customer pickup stays on {linkedOrder.pickupDate}.
+              </p>
+            )}
             <label>
               Whole batches
               <input
@@ -930,7 +996,7 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
               />
             </label>
             <div className="planning-actions">
-              <button className="primary" disabled={!day || !recipeId}>
+              <button className="primary" disabled={!targetDay || !recipeId}>
                 {editing ? "Save task" : "Add to plan"}
               </button>
               {editing && (
@@ -1010,7 +1076,7 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
           let cost;
           try {
             cost =
-              (p.recipeSnapshot?.batchCost ??
+              (productionRecipeSnapshot(p)?.batchCost ??
                 fullCost(r, data.items, data.settings)) * p.batches;
           } catch {}
           return (
@@ -1075,7 +1141,7 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
                       onClick={() => {
                         if (
                           confirm(
-                            "Record these completed batches? This consumes ingredients and adds finished product stock.",
+                            `Record these completed batches for ${p.date}? This consumes ingredients and adds finished product stock.`,
                           )
                         )
                           act(() => completePlan(data, p.id));

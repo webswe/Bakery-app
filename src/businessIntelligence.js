@@ -1,5 +1,5 @@
 import { monthlySummary } from "./analytics.js";
-import { savePlan } from "./planning.js";
+import { productionRecipe, savePlan } from "./planning.js";
 import { localDay } from "./dateUtils.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
 
@@ -272,8 +272,7 @@ export function scheduleSuggestions(data, startDate = localDay(), days = 14) {
   return (data.orders || [])
     .filter(
       (order) =>
-        order.status !== "cancelled" &&
-        order.status !== "completed" &&
+        order.status === "open" &&
         order.pickupDate >= startDate &&
         order.pickupDate <= endDate &&
         !plannedOrders.has(order.id),
@@ -345,10 +344,7 @@ export function productionPerformance(data) {
     const batch = (data.productionBatches || []).find(
       (entry) => entry.productionPlanId === plan.id,
     );
-    const recipe =
-      plan.recipeSnapshot?.recipe ||
-      data.recipes.find((entry) => entry.id === plan.recipeId) ||
-      {};
+    const recipe = productionRecipe(plan, data.recipes) || {};
     const plannedYield =
       number(plan.producedPortions) ||
       number(recipe.yield) * number(plan.batches);

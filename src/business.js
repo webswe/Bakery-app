@@ -1,6 +1,7 @@
 import { purchaseTax } from "./taxation.js";
 import {
   acceptedQuoteIds,
+  captureProductionRecipe,
   inventoryForecast,
   savePlan,
   localDate,
@@ -37,16 +38,7 @@ export function createOrder(data, input) {
     paid = positive(input.deposit, "deposit", true);
   if (paid > total) throw Error("Deposit exceeds order total.");
   const recipe = data.recipes.find((r) => r.id === quote.recipeId);
-  const snapshot = {
-    capturedAt: new Date().toISOString(),
-    recipe: structuredClone(recipe),
-    items: recipe.lines.map((line) => {
-      const item = data.items.find((i) => i.id === line.itemId);
-      return item ? structuredClone(item) : null;
-    }),
-    batchCost: fullCost(recipe, data.items, data.settings),
-    settings: structuredClone(data.settings),
-  };
+  const snapshot = captureProductionRecipe(data, recipe);
   const batches = Math.ceil(quote.snapshot.portions / recipe.yield);
   if (!Number.isInteger(batches) || batches < 1)
     throw Error("Invalid recipe yield or quote portions.");
