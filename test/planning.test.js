@@ -266,3 +266,22 @@ test("quotes use saved contingency, processing fees and whole-price rounding", (
   assert.equal(quote.processingFee, 1.72);
   assert.ok(quote.margin >= 20);
 });
+
+test("a quote keeps the requested pickup date separate from its issue date", () => {
+  const input = {
+    recipeId: "dessert",
+    portions: 10,
+    date: "2026-11-28",
+    requestedPickupDate: "2026-12-04",
+    margin: 25,
+    taxRate: 0,
+    extraCost: 0,
+  };
+  const saved = saveQuote(fixture(), input);
+  assert.equal(saved.quotes[0].date, "2026-11-28");
+  assert.equal(saved.quotes[0].requestedPickupDate, "2026-12-04");
+  assert.throws(
+    () => saveQuote(fixture(), { ...input, requestedPickupDate: "2026-11-31" }),
+    /valid date/,
+  );
+});

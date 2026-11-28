@@ -314,7 +314,8 @@ export const pages = {
     description:
       "Track accepted quotes, payments and pickups. Fulfill orders from finished stock.",
     next: "Daily planner",
-    nextLabel: "Plan production",
+    nextLabel: "Open production plan",
+    nextMessage: "Accepting a quote creates its production task automatically.",
   },
   Receivables: {
     label: "Receivables",
@@ -327,6 +328,7 @@ export const pages = {
       "Calculate a price, save it for your customer, then create an order when accepted.",
     next: "Orders",
     nextLabel: "View orders",
+    nextMessage: "Create an order from the saved quote once the customer accepts.",
   },
   Payments: {
     label: "Payments",
@@ -359,8 +361,6 @@ export const pages = {
     label: "Production plan",
     description:
       "Organize batches, follow kitchen checklists and record completed production.",
-    next: "Shopping list",
-    nextLabel: "Review shopping list",
   },
   "Smart schedule": {
     label: "Smart schedule",
@@ -386,8 +386,6 @@ export const pages = {
     label: "Prep sheets",
     description:
       "Print scaled ingredients, kitchen checks, allergens and batch labels for the day.",
-    next: "Daily planner",
-    nextLabel: "Return to production plan",
   },
   "Kitchen binder": {
     label: "Kitchen binder",
@@ -503,6 +501,7 @@ export const pages = {
       "Group purchases by supplier and buy enough for production and minimum stock levels.",
     next: "Receiving",
     nextLabel: "Receive deliveries",
+    nextMessage: "Record the delivery to update stock after shopping.",
   },
   "Purchase orders": {
     label: "Purchase orders",
@@ -710,6 +709,19 @@ export const pages = {
 };
 export const sectionFor = (page) =>
   sections.find((s) => s.pages.includes(page)) || sections[0];
+function handoffContext(context) {
+  const portions = Number(context.portions);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(context.day || "")
+    ? new Date(context.day + "T00:00:00Z")
+    : null;
+  return {
+    ...(context.recipeId ? { recipeId: context.recipeId } : {}),
+    ...(Number.isSafeInteger(portions) && portions > 0 ? { portions } : {}),
+    ...(date && Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === context.day ? { day: context.day } : {}),
+  };
+}
+
 export function readRoute(hash = "") {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const page = params.get("page");
@@ -719,6 +731,11 @@ export function readRoute(hash = "") {
       quoteId: params.get("quote") || "",
       orderId: params.get("order") || "",
       customerId: params.get("customer") || "",
+      ...handoffContext({
+        recipeId: params.get("recipe"),
+        portions: params.get("portions"),
+        day: params.get("day"),
+      }),
     },
   };
 }
@@ -729,5 +746,9 @@ export function routeHash(page, context = {}) {
   if (context.quoteId) params.set("quote", context.quoteId);
   if (context.orderId) params.set("order", context.orderId);
   if (context.customerId) params.set("customer", context.customerId);
+  const handoff = handoffContext(context);
+  if (handoff.recipeId) params.set("recipe", handoff.recipeId);
+  if (handoff.portions) params.set("portions", String(handoff.portions));
+  if (handoff.day) params.set("day", handoff.day);
   return "#" + params.toString();
 }

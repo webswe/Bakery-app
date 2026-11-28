@@ -33,6 +33,8 @@ export default function OwnerWorkspace({
   data,
   save,
   page,
+  navigate,
+  context = {},
   lockConfig,
   setLockConfig,
   lockNow,
@@ -52,15 +54,15 @@ export default function OwnerWorkspace({
     <div className="planning-workspace owner-workspace">
       {error && <p className="error">{error}</p>}
       {page === "Calendar" ? (
-        <Calendar data={data} act={act} />
+        <Calendar data={data} act={act} navigate={navigate} />
       ) : page === "Prep sheets" ? (
-        <PrepSheets data={data} />
+        <PrepSheets data={data} initialDay={context.day} navigate={navigate} />
       ) : page === "Inventory lots" ? (
         <InventoryLots data={data} />
       ) : page === "Supplier prices" ? (
         <SupplierPrices data={data} />
       ) : page === "Payments" ? (
-        <Payments data={data} act={act} />
+        <Payments data={data} act={act} initialOrderId={context.orderId} navigate={navigate} />
       ) : page === "Receivables" ? (
         <Receivables data={data} act={act} />
       ) : page === "Tax report" ? (
@@ -424,7 +426,7 @@ function Receivables({ data, act }) {
   );
 }
 
-function Calendar({ data, act }) {
+function Calendar({ data, act, navigate }) {
   const [month, setMonth] = useState(localDate().slice(0, 7));
   const [editingId, setEditingId] = useState("");
   const [draft, setDraft] = useState(null);
@@ -454,7 +456,7 @@ function Calendar({ data, act }) {
           <h2>Production & pickup calendar</h2>
           <p>
             Click a planned production task to change its date, recipe, batches,
-            or kitchen notes.
+            or kitchen notes. Select a day number to open that day’s plan.
           </p>
         </div>
         <label>
@@ -576,7 +578,14 @@ function Calendar({ data, act }) {
           const rows = entries.filter((entry) => entry.date === date);
           return (
             <div className="calendar-day" key={date}>
-              <strong>{i + 1}</strong>
+              <button
+                type="button"
+                className="text-button calendar-day-link"
+                aria-label={`Open production plan for ${date}`}
+                onClick={() => navigate("Daily planner", { day: date })}
+              >
+                {i + 1}
+              </button>
               {rows.map((row) =>
                 row.type === "Production" && row.planId ? (
                   <button
@@ -617,8 +626,8 @@ function Calendar({ data, act }) {
   );
 }
 
-function PrepSheets({ data }) {
-  const [date, setDate] = useState(localDate());
+function PrepSheets({ data, initialDay, navigate }) {
+  const [date, setDate] = useState(() => initialDay || localDate());
   const plans = data.productionPlans.filter((plan) => plan.date === date);
   const profile = data.businessProfile || {};
   return (
@@ -637,7 +646,12 @@ function PrepSheets({ data }) {
           />
         </label>
       </div>
-      <PrintAction>Preview prep sheets & labels</PrintAction>
+      <div className="planning-actions no-print">
+        <PrintAction>Preview prep sheets & labels</PrintAction>
+        <button className="secondary" onClick={() => navigate("Daily planner", { day: date || localDate() })}>
+          Back to production plan
+        </button>
+      </div>
       <div className="prep-sheet-grid">
         {plans.map((plan) => {
           const snapshot = plan.recipeSnapshot;
@@ -1043,11 +1057,13 @@ function SupplierPrices({ data }) {
   );
 }
 
-function Payments({ data, act }) {
+function Payments({ data, act, initialOrderId, navigate }) {
   const openOrders = data.orders.filter(
     (order) => order.status !== "cancelled",
   );
-  const [orderId, setOrderId] = useState(openOrders[0]?.id || "");
+  const [orderId, setOrderId] = useState(
+    () => openOrders.find((order) => order.id === initialOrderId)?.id || openOrders[0]?.id || "",
+  );
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState("payment");
   const [method, setMethod] = useState("Cash");
@@ -1061,6 +1077,11 @@ function Payments({ data, act }) {
       <div className="planning-layout">
         <section className="panel planning-form no-print">
           <h2>Record payment or refund</h2>
+          {initialOrderId && order && (
+            <button className="text-button" onClick={() => navigate("Orders", { orderId: order.id })}>
+              Back to order
+            </button>
+          )}
           <form
             onSubmit={(event) => {
               event.preventDefault();

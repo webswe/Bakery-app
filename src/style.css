@@ -3506,10 +3506,12 @@ nav button {
   padding: 10px;
   background: #fff;
 }
-.calendar-day > strong {
+.calendar-day > .calendar-day-link {
   display: block;
   margin-bottom: 7px;
+  padding: 0 5px;
   color: #476475;
+  font-weight: 700;
 }
 .calendar-event {
   display: flex;

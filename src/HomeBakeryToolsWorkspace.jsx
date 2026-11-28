@@ -18,7 +18,7 @@ export default function HomeBakeryToolsWorkspace({
   data,
   save,
   navigate,
-  orderId,
+  context = {},
 }) {
   const [feedback, setFeedback] = useState({ text: "", error: false });
 
@@ -55,10 +55,10 @@ export default function HomeBakeryToolsWorkspace({
           data={data}
           act={act}
           navigate={navigate}
-          initialOrderId={orderId}
+          initialOrderId={context.orderId}
         />
       ) : (
-        <PricePreview data={data} act={act} navigate={navigate} />
+        <PricePreview data={data} act={act} navigate={navigate} initialRecipeId={context.recipeId} />
       )}
     </>
   );
@@ -118,6 +118,8 @@ function OrderFit({ data, navigate }) {
               );
               setResult({
                 ...checkOrderFit(data, input, today),
+                recipeId: input.recipeId,
+                portions: Number(input.portions),
                 pickup: input.pickup,
               });
               setError("");
@@ -201,9 +203,19 @@ function OrderFit({ data, navigate }) {
             </p>
             <button
               className="secondary"
-              onClick={() => navigate(result.fits ? "Quotes" : "Daily planner")}
+              onClick={() => {
+                if (result.fits) {
+                  navigate("Quotes", {
+                    recipeId: result.recipeId,
+                    portions: result.portions,
+                    day: result.pickup,
+                  });
+                } else {
+                  navigate("Daily planner", { day: result.pickup });
+                }
+              }}
             >
-              {result.fits ? "Open quotes" : "Review production plan"}
+              {result.fits ? "Start quote for this request" : "Review production plan"}
             </button>
           </>
         )}
@@ -564,6 +576,11 @@ function PickupWindows({ data, act, navigate, initialOrderId }) {
             <span role="status">{copyStatus}</span>
           </>
         )}
+        {order && (
+          <button className="text-button" onClick={() => navigate("Orders", { orderId: order.id })}>
+            Back to order
+          </button>
+        )}
         {!orders.length && (
           <button className="secondary" onClick={() => navigate("Orders")}>
             Open orders
@@ -574,8 +591,10 @@ function PickupWindows({ data, act, navigate, initialOrderId }) {
   );
 }
 
-function PricePreview({ data, act, navigate }) {
-  const [recipeId, setRecipeId] = useState("");
+function PricePreview({ data, act, navigate, initialRecipeId }) {
+  const [recipeId, setRecipeId] = useState(
+    () => data.recipes.find((recipe) => recipe.id === initialRecipeId)?.id || "",
+  );
   const [price, setPrice] = useState("");
   let preview;
   let error = "";
@@ -591,6 +610,9 @@ function PricePreview({ data, act, navigate }) {
     <div className="planning-layout">
       <section className="panel planning-form">
         <h2>Try a new selling price</h2>
+        <button className="text-button" onClick={() => navigate("Pricing desk", { recipeId })}>
+          Open pricing calculator
+        </button>
         <RecipeField
           recipes={data.recipes}
           value={recipeId}
