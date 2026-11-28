@@ -1,6 +1,11 @@
 import { applyPurchaseTaxRates, purchaseTax, taxRate } from "./taxation.js";
 import Operations, { SaleFields } from "./InventoryWorkspace.jsx";
-import { addPresets, removeDirectSale, sellMany, fullCost } from "./operations.js";
+import {
+  addPresets,
+  removeDirectSale,
+  sellMany,
+  fullCost,
+} from "./operations.js";
 import Dashboard from "./Dashboard.jsx";
 import { inReportMonth, migrateData } from "./analytics.js";
 import BakeryTools from "./BakeryTools.jsx";
@@ -499,13 +504,16 @@ function App() {
   }
   function deleteActivity(row) {
     const sale = row.type === "Sale";
-    const hasPayments = sale && (data.payments || []).some((entry) => entry.saleId === row.id);
+    const hasPayments =
+      sale && (data.payments || []).some((entry) => entry.saleId === row.id);
     const message = hasPayments
       ? "Delete this sale and its recorded payment and refund entries? Any tracked finished stock will be restored."
       : `Delete this ${sale ? "sale" : "expense"}?`;
     if (!confirm(message)) return;
     try {
-      const next = sale ? removeDirectSale(data, row.id) : removeExpense(data, row.id);
+      const next = sale
+        ? removeDirectSale(data, row.id)
+        : removeExpense(data, row.id);
       saveWithUndo(next, `${row.type} deleted.`);
     } catch (error) {
       setError(error.message);
@@ -539,11 +547,16 @@ function App() {
     });
   }
   function saveModalDraft(form, recipeLines) {
-    if (!form || !modal || !["item", "recipe", "expense"].includes(modal.type)) return;
+    if (!form || !modal || !["item", "recipe", "expense"].includes(modal.type))
+      return;
     const draft = Object.fromEntries(new FormData(form));
     if (modal.type === "recipe")
       draft.lines = recipeLines
-        ? recipeLines.map(({ itemId, amount, unit }) => ({ itemId, amount, unit }))
+        ? recipeLines.map(({ itemId, amount, unit }) => ({
+            itemId,
+            amount,
+            unit,
+          }))
         : [...form.querySelectorAll("[data-line]")].map((row) => ({
             itemId: row.querySelector('[name="itemId"]')?.value,
             amount: row.querySelector('[name="quantity"]')?.value,
@@ -1555,7 +1568,9 @@ function App() {
                   items={data.items}
                   data={data}
                   save={save}
-                  onStructureChange={(lines) => saveModalDraft(modalForm.current, lines)}
+                  onStructureChange={(lines) =>
+                    saveModalDraft(modalForm.current, lines)
+                  }
                 />
               ) : modal.type === "sale" ? (
                 <SaleFields data={data} />

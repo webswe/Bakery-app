@@ -107,12 +107,23 @@ test("cancelled orders can refund a deposit but cannot receive a new payment", (
     orders: [{ id: "cancelled", status: "cancelled", total: 50, paid: 20 }],
     payments: [],
   };
-  const refunded = recordPayment(data, "cancelled", { date, amount: 20, kind: "refund" });
+  const refunded = recordPayment(data, "cancelled", {
+    date,
+    amount: 20,
+    kind: "refund",
+  });
   assert.equal(orderPaid(refunded, refunded.orders[0]), 0);
   assert.equal(refunded.payments[0].kind, "refund");
   assert.equal(refunded.orders[0].status, "cancelled");
-  assert.throws(() => recordPayment(data, "cancelled", { date, amount: 5 }), /only accept refunds/);
-  assert.throws(() => recordPayment(data, "cancelled", { date, amount: 30, kind: "refund" }), /exceeds payments/i);
+  assert.throws(
+    () => recordPayment(data, "cancelled", { date, amount: 5 }),
+    /only accept refunds/,
+  );
+  assert.throws(
+    () =>
+      recordPayment(data, "cancelled", { date, amount: 30, kind: "refund" }),
+    /exceeds payments/i,
+  );
 });
 
 test("removing the only payment behind a refund is blocked", () => {
@@ -120,8 +131,14 @@ test("removing the only payment behind a refund is blocked", () => {
     { id: "deposit", orderId: "order", amount: 10, kind: "payment" },
     { id: "refund", orderId: "order", amount: 10, kind: "refund" },
   ];
-  const data = { orders: [{ id: "order", status: "cancelled", total: 10 }], payments };
-  assert.throws(() => removePaymentEntry(data, "deposit"), /Remove the related refund/);
+  const data = {
+    orders: [{ id: "order", status: "cancelled", total: 10 }],
+    payments,
+  };
+  assert.throws(
+    () => removePaymentEntry(data, "deposit"),
+    /Remove the related refund/,
+  );
   const corrected = removePaymentEntry(data, "refund");
   assert.equal(orderPaid(corrected, corrected.orders[0]), 10);
 });
@@ -133,7 +150,11 @@ test("a direct-sale refund removes the old paid timestamp when it reopens a bala
   };
   const paid = recordDirectSalePayment(data, "sale", { date, amount: 30 });
   assert.ok(paid.sales[0].paidAt);
-  const refunded = recordDirectSalePayment(paid, "sale", { date, amount: 30, kind: "refund" });
+  const refunded = recordDirectSalePayment(paid, "sale", {
+    date,
+    amount: 30,
+    kind: "refund",
+  });
   assert.equal(refunded.sales[0].paidAt, undefined);
   assert.equal(refunded.sales[0].paymentStatus, "unpaid");
   assert.equal(refunded.sales[0].payment, "Unpaid");

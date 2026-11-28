@@ -304,7 +304,13 @@ export function ItemFields({ item: i = {}, taxRates }) {
     </>
   );
 }
-export function RecipeFields({ recipe: r = {}, items, data, save, onStructureChange }) {
+export function RecipeFields({
+  recipe: r = {},
+  items,
+  data,
+  save,
+  onStructureChange,
+}) {
   const savedSale = recipeSaleDetails(r);
   const [lines, setLines] = useState(
       (r.lines || []).map((l) => ({ ...l, key: uid() })),
@@ -666,7 +672,9 @@ export function RecipeFields({ recipe: r = {}, items, data, save, onStructureCha
                 type="button"
                 className="icon-button"
                 aria-label="Remove recipe item"
-                onClick={() => changeStructure(lines.filter((_, n) => n !== index))}
+                onClick={() =>
+                  changeStructure(lines.filter((_, n) => n !== index))
+                }
               >
                 <Trash2 size={17} />
               </button>

@@ -21,7 +21,9 @@ test("deleting a recorded direct sale reverses its stock and clears its payment 
       { id: "other-payment", orderId: "order", amount: 5 },
     ],
     products: { dessert: { quantity: 1, value: 3 } },
-    productLots: [{ id: "lot", recipeId: "dessert", quantity: 3, remaining: 1 }],
+    productLots: [
+      { id: "lot", recipeId: "dessert", quantity: 3, remaining: 1 },
+    ],
   };
   const next = removeDirectSale(data, "sale");
   assert.deepEqual(next.sales, []);
@@ -35,6 +37,9 @@ test("deleting a recorded direct sale reverses its stock and clears its payment 
 test("order and waste sales stay protected", () => {
   for (const link of ["orderId", "wasteId"]) {
     const data = { sales: [{ id: "sale", [link]: "linked" }] };
-    assert.throws(() => removeDirectSale(data, "sale"), /retained for stock consistency/);
+    assert.throws(
+      () => removeDirectSale(data, "sale"),
+      /retained for stock consistency/,
+    );
   }
 });

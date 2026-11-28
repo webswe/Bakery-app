@@ -1,6 +1,10 @@
 import { directSaleTotals } from "./taxation.js";
 import { consumeManyLots } from "./inventoryLots.js";
-import { createProductLot, consumeProductLots, restoreProductLots } from "./productLots.js";
+import {
+  createProductLot,
+  consumeProductLots,
+  restoreProductLots,
+} from "./productLots.js";
 import { lineCost, recipeCost } from "./costing.js";
 import { localDay } from "./dateUtils.js";
 const presets = [
@@ -296,7 +300,9 @@ export function removeDirectSale(data, id) {
   const sale = data.sales.find((entry) => entry.id === id);
   if (!sale) throw Error("Sale record is missing.");
   if (sale.orderId || sale.wasteId)
-    throw Error("Linked order and waste sales are retained for stock consistency.");
+    throw Error(
+      "Linked order and waste sales are retained for stock consistency.",
+    );
 
   const next = {
     ...data,
@@ -307,8 +313,16 @@ export function removeDirectSale(data, id) {
 
   const quantity = Number(sale.quantity);
   const cost = Number(sale.cost);
-  if (!sale.recipeId || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(cost) || cost < 0)
-    throw Error("This sale’s original stock quantities or costs are incomplete.");
+  if (
+    !sale.recipeId ||
+    !Number.isFinite(quantity) ||
+    quantity <= 0 ||
+    !Number.isFinite(cost) ||
+    cost < 0
+  )
+    throw Error(
+      "This sale’s original stock quantities or costs are incomplete.",
+    );
   const stock = data.products?.[sale.recipeId];
   return {
     ...next,
@@ -319,6 +333,9 @@ export function removeDirectSale(data, id) {
         value: (Number(stock?.value) || 0) + cost,
       },
     },
-    productLots: restoreProductLots(data.productLots || [], sale.productLotUsage),
+    productLots: restoreProductLots(
+      data.productLots || [],
+      sale.productLotUsage,
+    ),
   };
 }

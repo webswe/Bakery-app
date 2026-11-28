@@ -83,7 +83,7 @@ export function recordDirectSalePayment(data, saleId, input) {
   return {
     ...data,
     payments: [...(data.payments || []), payment],
-    sales: data.sales.map((entry) => entry.id === saleId ? updated : entry),
+    sales: data.sales.map((entry) => (entry.id === saleId ? updated : entry)),
   };
 }
 

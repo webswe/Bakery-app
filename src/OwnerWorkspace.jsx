@@ -1088,7 +1088,8 @@ function SupplierPrices({ data }) {
 
 function Payments({ data, act, initialOrderId, navigate }) {
   const [orderId, setOrderId] = useState(
-    () => data.orders.find((order) => order.id === initialOrderId)?.id ||
+    () =>
+      data.orders.find((order) => order.id === initialOrderId)?.id ||
       data.orders.find((order) => order.status !== "cancelled")?.id ||
       "",
   );
@@ -1100,11 +1101,16 @@ function Payments({ data, act, initialOrderId, navigate }) {
   const balance = order && orderPaymentBalance(data, order);
   const refundOnly = order?.status === "cancelled";
   const entryKind = refundOnly ? "refund" : kind;
-  const orderChoices = data.orders.filter((item) =>
-    item.status !== "cancelled" || item.id === orderId || orderPaid(data, item) > 0.005,
+  const orderChoices = data.orders.filter(
+    (item) =>
+      item.status !== "cancelled" ||
+      item.id === orderId ||
+      orderPaid(data, item) > 0.005,
   );
   const entries = [...(data.payments || [])]
-    .filter((payment) => payment.orderId && (!orderId || payment.orderId === orderId))
+    .filter(
+      (payment) => payment.orderId && (!orderId || payment.orderId === orderId),
+    )
     .reverse();
   return (
     <>
@@ -1148,7 +1154,8 @@ function Payments({ data, act, initialOrderId, navigate }) {
                     {item.customer || item.recipeName} ·{" "}
                     {item.status === "cancelled"
                       ? `cancelled, ${money(Math.max(0, orderPaid(data, item)))} refundable`
-                      : money(Math.max(0, item.total - orderPaid(data, item))) + " balance"}
+                      : money(Math.max(0, item.total - orderPaid(data, item))) +
+                        " balance"}
                   </option>
                 ))}
               </select>
@@ -1156,7 +1163,11 @@ function Payments({ data, act, initialOrderId, navigate }) {
             <div className="form-row">
               <label>
                 Entry type
-                <select value={entryKind} disabled={refundOnly} onChange={(e) => setKind(e.target.value)}>
+                <select
+                  value={entryKind}
+                  disabled={refundOnly}
+                  onChange={(e) => setKind(e.target.value)}
+                >
                   {!refundOnly && <option value="payment">Payment</option>}
                   <option value="refund">Refund</option>
                 </select>
@@ -1196,8 +1207,16 @@ function Payments({ data, act, initialOrderId, navigate }) {
                 />
               </label>
             </div>
-            {refundOnly && <p className="hint">This order is cancelled. Record any money returned to the customer as a refund.</p>}
-            <button className="primary" disabled={!order || (refundOnly && balance.paid <= 0.005)}>
+            {refundOnly && (
+              <p className="hint">
+                This order is cancelled. Record any money returned to the
+                customer as a refund.
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={!order || (refundOnly && balance.paid <= 0.005)}
+            >
               Record {entryKind}
             </button>
           </form>

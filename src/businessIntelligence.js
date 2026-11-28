@@ -132,7 +132,11 @@ export function financialCenter(data, month) {
       .map((sale) => ({
         date: sale.dueDate || sale.date,
         name: sale.customer || sale.recipeName || "Direct sale",
-        amount: Math.max(0, number(sale.total) - linkedPaymentTotal(paymentEntries, "saleId", sale.id)),
+        amount: Math.max(
+          0,
+          number(sale.total) -
+            linkedPaymentTotal(paymentEntries, "saleId", sale.id),
+        ),
       })),
   ]
     .filter((entry) => entry.amount > 0)
