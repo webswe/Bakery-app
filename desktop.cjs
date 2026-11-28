@@ -10,6 +10,7 @@ const { autoUpdater } = require("electron-updater");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { releaseNotes } = require("./release-notes.cjs");
+const { writeDeviceBackup } = require("./device-backup-files.cjs");
 
 let mainWindow;
 let updateState = {
@@ -75,24 +76,24 @@ ipcMain.handle("support:open-email", (_event, address, subject, body) => {
   const target = `mailto:${encodeURIComponent(String(address || ""))}?subject=${encodeURIComponent(String(subject || ""))}&body=${encodeURIComponent(String(body || ""))}`;
   return shell.openExternal(target);
 });
+const pendingDeviceBackups = new Map();
 ipcMain.handle("backup:create-device", async (_event, workspace, day) => {
   if (!safeStorage.isEncryptionAvailable())
     return { available: false, message: "Device encryption is unavailable." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || "")))
     throw Error("Invalid backup date.");
+  if (pendingDeviceBackups.has(day))
+    return { available: true, ...(await pendingDeviceBackups.get(day)) };
+
   const folder = path.join(app.getPath("documents"), "Bakery Ledger Backups");
-  await fs.mkdir(folder, { recursive: true });
-  const target = path.join(folder, `Bakery-Ledger-device-${day}.bkl-device`);
   const encrypted = safeStorage.encryptString(JSON.stringify(workspace));
-  await fs.writeFile(target, encrypted);
-  const files = (await fs.readdir(folder))
-    .filter((name) =>
-      /^Bakery-Ledger-device-\d{4}-\d{2}-\d{2}\.bkl-device$/.test(name),
-    )
-    .sort();
-  for (const old of files.slice(0, -30))
-    await fs.unlink(path.join(folder, old));
-  return { available: true, path: target, kept: Math.min(30, files.length) };
+  const pending = writeDeviceBackup(folder, day, encrypted);
+  pendingDeviceBackups.set(day, pending);
+  try {
+    return { available: true, ...(await pending) };
+  } finally {
+    pendingDeviceBackups.delete(day);
+  }
 });
 ipcMain.handle("backup:restore-device", async () => {
   if (!safeStorage.isEncryptionAvailable())
@@ -113,7 +114,18 @@ ipcMain.handle("backup:restore-device", async () => {
   };
 });
 
-app.whenReady().then(() => {
+if (app.requestSingleInstanceLock()) {
+  app.on("second-instance", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  app.whenReady().then(openDesktop);
+} else {
+  app.quit();
+}
+
+function openDesktop() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 960,
@@ -196,7 +208,7 @@ app.whenReady().then(() => {
     publishStatus({});
     setTimeout(checkForUpdates, 1500);
   });
-});
+}
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

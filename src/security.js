@@ -26,3 +26,13 @@ export async function createLock(pin, minutes = 5) {
 export async function verifyPin(pin, config) {
   return !!config?.hash && (await hashPin(pin, config.salt)) === config.hash;
 }
+
+export const workspaceLockKey = "bakery-ledger-lock-v1";
+
+export function readWorkspaceLock(storage) {
+  try {
+    return JSON.parse(storage.getItem(workspaceLockKey)) || null;
+  } catch {
+    return null;
+  }
+}

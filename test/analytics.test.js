@@ -44,3 +44,17 @@ test("incomplete legacy data gains safe empty collections", () => {
   assert.deepEqual(data.expenses, []);
   assert.deepEqual(data.productionPlans, []);
 });
+
+test("undated legacy records stay in the ledger and out of monthly totals", () => {
+  const data = migrateData({
+    sales: [
+      { id: "undated", total: 50 },
+      { date: "2026-11-28", total: 35, cost: 10 },
+    ],
+    expenses: [{ id: "undated-expense", date: null, amount: 8 }],
+  });
+  assert.equal(monthlySummary(data, "2026-11").revenue, 35);
+  assert.equal(monthlySummary(data, "2026-11").expenses.length, 0);
+  assert.equal(data.sales.length, 2);
+  assert.equal(data.expenses.length, 1);
+});

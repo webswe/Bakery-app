@@ -6,8 +6,8 @@ import {
   scaleRecipe,
 } from "./business.js";
 import { localDate } from "./planning.js";
-import { readBackups } from "./backupStorage.js";
-import { migrateData } from "./analytics.js";
+import { readBackups, unreadableWorkspaceKey } from "./backupStorage.js";
+import { readOptionalStorage } from "./optionalWorkspaceStorage.js";
 import OrderQueueWorkspace from "./OrderQueueWorkspace.jsx";
 import PrintAction from "./PrintAction.jsx";
 import {
@@ -562,13 +562,18 @@ function Backups({ data, act, restore }) {
   } catch (e) {
     problem = e.message;
   }
+  const recoveredRaw = readOptionalStorage(
+    localStorage,
+    unreadableWorkspaceKey,
+  );
   return (
     <section className="panel planning-form">
       <h2>Automatic daily backups</h2>
       <p>
         Before the first save each day, the app keeps the prior saved workspace.
-        Up to 14 dated snapshots stay on this device. Clearing browser storage
-        removes these too; download JSON copies for an independent backup.
+        Up to 14 dated snapshots stay on this device. Restoring also keeps the
+        workspace from just before the restore. Download a JSON copy for an
+        independent backup.
       </p>
       <button
         className="primary"
@@ -590,13 +595,13 @@ function Backups({ data, act, restore }) {
         </small>
       </label>
       {problem && <p className="error">{problem}</p>}
-      {localStorage.getItem("bakery-ledger-unreadable-v1") && (
+      {recoveredRaw !== null && (
         <button
           className="secondary"
           onClick={() =>
             downloadBlob(
               "bakery-ledger-original-unreadable.txt",
-              localStorage.getItem("bakery-ledger-unreadable-v1"),
+              recoveredRaw,
               "text/plain",
             )
           }
@@ -605,9 +610,14 @@ function Backups({ data, act, restore }) {
         </button>
       )}
       {[...history].reverse().map((b) => (
-        <div className="legend" key={b.day}>
+        <div
+          className="legend"
+          key={b.beforeRestore ? "before-restore" : `${b.day}:${b.savedAt}`}
+        >
           <span>
-            Before changes on {b.day}
+            {b.beforeRestore
+              ? "Before the last restore"
+              : `Before changes on ${b.day}`}
             <small>{b.savedAt}</small>
           </span>
           <div className="planning-actions">
@@ -615,7 +625,9 @@ function Backups({ data, act, restore }) {
               className="secondary"
               onClick={() =>
                 downloadBlob(
-                  "bakery-ledger-backup-" + b.day + ".json",
+                  b.beforeRestore
+                    ? "bakery-ledger-before-restore.json"
+                    : `bakery-ledger-backup-${b.day}.json`,
                   JSON.stringify(b.data, null, 2),
                 )
               }
@@ -627,10 +639,10 @@ function Backups({ data, act, restore }) {
               onClick={() => {
                 if (
                   confirm(
-                    "Restore this dated snapshot? Current records will be replaced. Export the current workspace first if you need it.",
+                    "Restore this snapshot? The app will keep a copy of the current workspace before replacing it.",
                   )
                 )
-                  act(() => migrateData(b.data), true);
+                  act(() => b.data, true);
               }}
             >
               Restore snapshot
