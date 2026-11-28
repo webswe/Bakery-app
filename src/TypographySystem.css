@@ -5,20 +5,37 @@
   --font-display:
     "Libre Caslon Text", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
-  --type-caption: 11px;
-  --type-label: 12px;
-  --type-body: 13px;
-  --type-control: 14px;
-  --type-section: 16px;
-  --type-card-title: 20px;
 }
 
 @media screen {
-  html {
-    font-size: 14px;
+  :root {
+    font-family: var(--font-ui);
+    font-size: 100%;
   }
 
-  body,
+  :root,
+  [data-text-size] {
+    --type-scale: 1;
+    --type-caption: calc(0.75rem * var(--type-scale));
+    --type-label: calc(0.8125rem * var(--type-scale));
+    --type-table: calc(0.875rem * var(--type-scale));
+    --type-body: calc(0.9375rem * var(--type-scale));
+    --type-control: var(--type-body);
+    --type-section: calc(1.125rem * var(--type-scale));
+    --type-card-title: calc(1.3125rem * var(--type-scale));
+    --type-muted: #4e6570;
+  }
+
+  [data-text-size="large"] {
+    --type-scale: 1.15;
+  }
+
+  body {
+    font-size: var(--type-body);
+    line-height: 1.6;
+    font-kerning: normal;
+  }
+
   button,
   input,
   select,
@@ -26,18 +43,10 @@
     font-family: var(--font-ui);
   }
 
-  body {
-    font-size: var(--type-body);
-    line-height: 1.55;
-    font-kerning: normal;
-    font-feature-settings:
-      "kern" 1,
-      "liga" 1;
-  }
-
   h1,
-  h3,
   .brand,
+  .recipe-card h2,
+  .guide-hero h2,
   .sidebar-note > span,
   .footer-note {
     font-family: var(--font-display);
@@ -46,23 +55,27 @@
   h1,
   h2,
   h3 {
-    color: var(--premium-ink, #172b2a);
     text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   h1,
   .page-title h1 {
     margin-block: 6px 8px;
-    font-size: clamp(29px, 2.7vw, 36px);
+    font-size: calc(clamp(1.875rem, 2.8vw, 2.625rem) * var(--type-scale));
     font-weight: 700;
-    line-height: 1.12;
-    letter-spacing: -0.035em;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
   }
 
   h2,
+  .section-top h2,
   .panel-heading h2,
+  .planning-toolbar h2,
   .planning-form > h2,
-  .quote-preview > h2 {
+  .quote-preview > h2,
+  .modal h2,
+  .customization-preview h2 {
     font-size: var(--type-section);
     font-weight: 700;
     line-height: 1.3;
@@ -71,17 +84,20 @@
 
   h3,
   .recipe-card h2,
+  .saved-quote h3,
+  .production-task h3,
   .guide-hero h2 {
     font-size: var(--type-card-title);
     line-height: 1.3;
-    letter-spacing: -0.018em;
+    letter-spacing: -0.015em;
   }
 
   p,
   li,
-  dd {
+  dd,
+  .customization-preview > div {
     font-size: var(--type-body);
-    line-height: 1.65;
+    line-height: 1.6;
   }
 
   p,
@@ -92,18 +108,28 @@
   }
 
   .page-title p {
-    max-width: 72ch;
-    font-size: 13.5px;
-    line-height: 1.65;
+    max-width: 66ch;
+    font-size: var(--type-body);
+    line-height: 1.6;
   }
 
   small,
   td small,
+  .stats .stat small,
   .stat small,
   .workspace small,
-  .brand small {
+  .brand small,
+  .calendar-event b,
+  .calendar-event small,
+  .quick-search kbd,
+  .quick-search-results em,
+  .update-badge,
+  .recipe-cost-breakdown span,
+  .recipe-cost-breakdown small,
+  .sale-format-badge,
+  .allergen {
     font-size: var(--type-caption);
-    line-height: 1.5;
+    line-height: 1.45;
   }
 
   .panel-heading p,
@@ -111,11 +137,7 @@
   .empty p,
   .guide-article-heading em,
   .cleanup-option small,
-  .sidebar-note p {
-    font-size: var(--type-label);
-    line-height: 1.6;
-  }
-
+  .sidebar-note p,
   .hint,
   .empty-note,
   .accounting-note,
@@ -124,12 +146,20 @@
     line-height: 1.6;
   }
 
+  .content .hint,
+  .modal .hint,
+  .quick-search-results small,
+  .quick-search-results p,
+  .page-title p {
+    color: var(--type-muted);
+  }
+
   .eyebrow,
   .nav-label {
-    font-size: 10px;
+    font-size: var(--type-caption);
     font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: 0.12em;
+    line-height: 1.35;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
   }
 
@@ -138,37 +168,38 @@
     line-height: 1.4;
   }
 
-  nav button {
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: 0.005em;
-  }
-
+  nav button,
+  .workspace-tabs button,
+  .workspace-tabs select,
   button,
   .primary,
   .secondary,
   .danger-button,
   .text-button {
-    font-size: 12.5px;
+    font-size: var(--type-table);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.35;
   }
 
   label,
   .modal label,
   .planning-form label,
   .planning-toolbar label,
+  .pricing-goal-inputs label,
   fieldset legend {
     font-size: var(--type-label);
     font-weight: 600;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
   input,
   select,
   textarea,
+  .quick-search input,
   .section-top input,
+  .planning-form input,
+  .planning-form select,
+  .planning-form textarea,
   .modal input,
   .modal select,
   .modal textarea {
@@ -179,26 +210,28 @@
 
   input::placeholder,
   textarea::placeholder {
-    font-size: 13px;
-    opacity: 0.82;
+    color: var(--type-muted);
+    opacity: 1;
   }
 
-  summary {
+  summary,
+  .quick-search-results b {
     font-size: var(--type-body);
-    font-weight: 600;
+    font-weight: 650;
     line-height: 1.4;
   }
 
-  th {
-    font-size: 10.5px;
+  th,
+  .content table th {
+    font-size: var(--type-caption);
     font-weight: 700;
-    line-height: 1.35;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
   }
 
-  td {
-    font-size: 12.75px;
+  td,
+  .content table td {
+    font-size: var(--type-table);
     line-height: 1.5;
   }
 
@@ -214,7 +247,8 @@
   }
 
   .stat > div,
-  .finance-metric > span {
+  .finance-metric > span,
+  .today-grid button > span {
     font-size: var(--type-label);
     font-weight: 600;
     line-height: 1.4;
@@ -226,6 +260,7 @@
   .finance-metric > b,
   .ring strong,
   .setup-ring,
+  .today-grid button > strong,
   td,
   dd,
   time,
@@ -235,13 +270,16 @@
     font-variant-numeric: tabular-nums lining-nums;
   }
 
-  .stat strong {
-    font-size: clamp(27px, 2.1vw, 31px);
-    line-height: 1.1;
-    letter-spacing: -0.035em;
+  .stat strong,
+  .today-grid button > strong {
+    font-size: calc(clamp(1.625rem, 2.3vw, 2.125rem) * var(--type-scale));
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
   }
 
-  .legend {
+  .legend,
+  .calendar-event {
     font-size: var(--type-label);
     line-height: 1.45;
   }
@@ -249,19 +287,14 @@
   .badge,
   .pill,
   .tag,
-  kbd {
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
+  kbd,
   .guide-article-heading small,
-  .guide-article-body h3,
   .cleanup-option em {
-    font-size: 10.5px;
+    font-size: var(--type-caption);
     line-height: 1.4;
   }
 
+  .guide-article-body h3,
   .guide-article-heading b,
   .cleanup-option b {
     font-size: var(--type-body);
@@ -272,7 +305,7 @@
   pre,
   .launch-policy-preview {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--type-label);
     line-height: 1.6;
   }
 
@@ -280,42 +313,25 @@
     font-family: var(--font-ui);
   }
 
-  @media (max-width: 850px) {
-    h1,
-    .page-title h1 {
-      font-size: clamp(27px, 6vw, 32px);
-    }
-
-    .content {
-      font-size: 13px;
-    }
-  }
-
   @media (max-width: 580px) {
     h1,
     .page-title h1 {
-      font-size: clamp(25px, 8vw, 30px);
-    }
-
-    h2,
-    .panel-heading h2,
-    .planning-form > h2 {
-      font-size: 15px;
+      font-size: calc(clamp(1.625rem, 7vw, 2rem) * var(--type-scale));
     }
 
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
     select,
-    textarea {
-      font-size: 16px;
-      line-height: 1.4;
-    }
-
-    th {
-      font-size: 10px;
-    }
-
-    td {
-      font-size: 12.5px;
+    textarea,
+    .quick-search input,
+    .section-top input,
+    .planning-form input:not([type="checkbox"]):not([type="radio"]),
+    .planning-form select,
+    .planning-form textarea,
+    .workspace-tabs select,
+    .modal input:not([type="checkbox"]):not([type="radio"]),
+    .modal select,
+    .modal textarea {
+      font-size: max(1rem, 16px, var(--type-control));
     }
   }
 }

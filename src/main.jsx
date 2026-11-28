@@ -373,6 +373,7 @@ function App() {
       appearance.theme.soft,
     );
     document.documentElement.dataset.density = appearance.density;
+    document.documentElement.dataset.textSize = appearance.textSize;
     document.title = `${bakeryName} · Bakery Ledger`;
     return () => {
       document.documentElement.style.removeProperty("--app-accent");
@@ -380,6 +381,7 @@ function App() {
       document.documentElement.style.removeProperty("--app-canvas");
       document.documentElement.style.removeProperty("--app-soft");
       delete document.documentElement.dataset.density;
+      delete document.documentElement.dataset.textSize;
     };
   }, [
     appearance.theme.id,
@@ -388,6 +390,7 @@ function App() {
     appearance.theme.canvas,
     appearance.theme.soft,
     appearance.density,
+    appearance.textSize,
     bakeryName,
   ]);
   useEffect(() => {
@@ -1378,6 +1381,7 @@ function App() {
             </>
           ) : (
             <CatalogWorkspace
+              key={page}
               data={data}
               navigate={navigate}
               page={page}

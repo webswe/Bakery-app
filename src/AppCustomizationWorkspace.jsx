@@ -10,10 +10,14 @@ export default function AppCustomizationWorkspace({ data, save }) {
   const current = resolveAppearance(data.settings?.appearance);
   const [appearance, setAppearance] = useState(current);
   const [notice, setNotice] = useState("");
-  const choose = (changes) =>
+  const preview = resolveAppearance(appearance);
+  const choose = (changes) => {
     setAppearance((value) => ({ ...value, ...changes }));
+    setNotice("");
+  };
   const saveAppearance = () => {
-    const settings = { ...data.settings, appearance };
+    const { theme, ...preferences } = preview;
+    const settings = { ...data.settings, appearance: preferences };
     if (save({ ...data, settings }) !== false)
       setNotice("App customization saved.");
   };
@@ -31,8 +35,7 @@ export default function AppCustomizationWorkspace({ data, save }) {
           <div>
             <h2>Make Bakery Ledger feel like your workspace</h2>
             <p>
-              Choose an accent and working density. Your choices stay on this
-              device and never change your recipes, records or backups.
+              Choose your color theme, text size, and workspace density.
             </p>
           </div>
         </div>
@@ -83,6 +86,29 @@ export default function AppCustomizationWorkspace({ data, save }) {
             </button>
           </div>
         </fieldset>
+        <fieldset>
+          <legend>Text size</legend>
+          <div className="choice-options">
+            <button
+              type="button"
+              className={preview.textSize === "standard" ? "selected" : ""}
+              aria-pressed={preview.textSize === "standard"}
+              onClick={() => choose({ textSize: "standard" })}
+            >
+              <b>Standard</b>
+              <small>Clear text and labels for everyday use.</small>
+            </button>
+            <button
+              type="button"
+              className={preview.textSize === "large" ? "selected" : ""}
+              aria-pressed={preview.textSize === "large"}
+              onClick={() => choose({ textSize: "large" })}
+            >
+              <b>Larger</b>
+              <small>Bigger text in menus, forms, and tables.</small>
+            </button>
+          </div>
+        </fieldset>
         <label className="toggle-option">
           <input
             type="checkbox"
@@ -114,9 +140,10 @@ export default function AppCustomizationWorkspace({ data, save }) {
       </section>
       <section
         className="panel customization-preview"
+        data-text-size={preview.textSize}
         style={{
-          "--preview-accent": resolveAppearance(appearance).theme.accent,
-          "--preview-soft": resolveAppearance(appearance).theme.soft,
+          "--preview-accent": preview.theme.accent,
+          "--preview-soft": preview.theme.soft,
         }}
       >
         <span className="eyebrow">PREVIEW</span>

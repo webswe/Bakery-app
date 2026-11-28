@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { updateOrder } from "../src/business.js";
 import { packingSteps } from "../src/ownerFeatures.js";
 import { buildPickupQueue, pickupIsDue } from "../src/pickupQueue.js";
 
@@ -83,4 +84,28 @@ test("pickup readiness uses net ledger payments and the current checklist", () =
   assert.equal(row.packingDone, packingSteps.length - 1);
   assert.equal(row.ready, false);
   assert.equal(pickupIsDue(order, today), false);
+});
+
+test("moving a pickup preserves production lead time and leaves completed batches alone", () => {
+  const data = {
+    orders: [{
+      id: "move",
+      status: "open",
+      pickupDate: "2026-03-07",
+      pickupSlotId: "morning",
+    }],
+    productionPlans: [
+      { id: "prep", orderId: "move", status: "planned", date: "2026-03-06" },
+      { id: "bake", orderId: "move", status: "planned", date: "2026-03-07" },
+      { id: "done", orderId: "move", status: "completed", date: "2026-03-05" },
+      { id: "other", orderId: "other", status: "planned", date: "2026-03-06" },
+    ],
+  };
+  assert.equal(updateOrder(data, "move", "reschedule", { pickupDate: "2026-03-07" }), data);
+  const next = updateOrder(data, "move", "reschedule", { pickupDate: "2026-03-10" });
+  assert.equal(next.orders[0].pickupSlotId, "");
+  assert.deepEqual(next.productionPlans.map((plan) => plan.date), [
+    "2026-03-09", "2026-03-10", "2026-03-05", "2026-03-06",
+  ]);
+  assert.equal(data.productionPlans[0].date, "2026-03-06");
 });
