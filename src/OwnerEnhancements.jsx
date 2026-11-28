@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { localDate } from "./planning.js";
 import {
+  completedPackingSteps,
   dailySnapshot,
   expiryRecipeSuggestions,
   packingSteps,
@@ -13,7 +14,13 @@ import {
 import { money } from "./uiFormatters.js";
 const qty = (value) => Number((value || 0).toFixed(2));
 
-export default function OwnerEnhancements({ data, save, page, navigate }) {
+export default function OwnerEnhancements({
+  data,
+  save,
+  page,
+  navigate,
+  orderId,
+}) {
   const [error, setError] = useState("");
   const act = (operation) => {
     try {
@@ -37,7 +44,7 @@ export default function OwnerEnhancements({ data, save, page, navigate }) {
       ) : page === "Use soon" ? (
         <UseSoon data={data} navigate={navigate} />
       ) : page === "Packing" ? (
-        <Packing data={data} act={act} />
+        <Packing data={data} act={act} navigate={navigate} orderId={orderId} />
       ) : page === "Batch yields" ? (
         <BatchYields data={data} act={act} />
       ) : (
@@ -193,10 +200,14 @@ function UseSoon({ data, navigate }) {
   );
 }
 
-function Packing({ data, act }) {
-  const orders = data.orders
-    .filter((order) => order.status === "open")
-    .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
+function Packing({ data, act, navigate, orderId }) {
+  const openOrders = data.orders.filter((order) => order.status === "open");
+  const focused = orderId && openOrders.find((order) => order.id === orderId);
+  const orders = focused
+    ? [focused]
+    : openOrders.sort((a, b) =>
+        String(a.pickupDate || "").localeCompare(String(b.pickupDate || "")),
+      );
   return (
     <>
       <div className="planning-toolbar">
@@ -204,11 +215,25 @@ function Packing({ data, act }) {
           <h2>Order packing board</h2>
           <p>Finish the same checks for every customer pickup.</p>
         </div>
-        <span className="pill">{orders.length} OPEN</span>
+        {focused ? (
+          <div className="planning-actions">
+            <button
+              className="secondary"
+              onClick={() => navigate("Orders", { orderId })}
+            >
+              Back to order
+            </button>
+            <button className="text-button" onClick={() => navigate("Packing")}>
+              All checklists
+            </button>
+          </div>
+        ) : (
+          <span className="pill">{orders.length} OPEN</span>
+        )}
       </div>
       <div className="recipe-grid packing-grid">
         {orders.map((order) => {
-          const done = new Set(order.packingChecklist || []);
+          const done = new Set(completedPackingSteps(order));
           return (
             <article className="panel packing-card" key={order.id}>
               <header>

@@ -8,6 +8,7 @@ import { normalizeDashboardConfig } from "./dashboardConfig.js";
 import { normalizeOwnerGoals, taskSummary } from "./ownerPlanning.js";
 import { localDay, money } from "./uiFormatters.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
+import { pickupIsDue } from "./pickupQueue.js";
 
 export default function Dashboard({ data, month, save, navigate }) {
   const savedConfig = normalizeDashboardConfig(data.settings?.dashboard);
@@ -64,6 +65,10 @@ export default function Dashboard({ data, month, save, navigate }) {
   const totalStock = Math.max(1, data.items.length);
   const day = localDay();
   const tasks = taskSummary(data, day);
+  const duePickups = data.orders.filter((order) => pickupIsDue(order, day));
+  const overduePickups = duePickups.filter(
+    (order) => order.pickupDate < day,
+  ).length;
   const receivables = data.sales.filter((sale) =>
     ["unpaid", "partial"].includes(sale.paymentStatus),
   );
@@ -499,20 +504,23 @@ export default function Dashboard({ data, month, save, navigate }) {
             {[
               [
                 "Orders",
-                data.orders.filter((order) => order.status === "open").length,
-                "Open orders",
-                "Review payments and pickups",
+                duePickups.length,
+                "Pickups due",
+                overduePickups
+                  ? `${overduePickups} overdue · review today’s queue`
+                  : "Open the queue through today",
+                { day },
               ],
               [
                 "Daily planner",
                 data.productionPlans
                   .filter(
-                    (plan) =>
-                      plan.status === "planned" && plan.date <= localDay(),
+                    (plan) => plan.status === "planned" && plan.date <= day,
                   )
                   .reduce((total, plan) => total + plan.batches, 0),
                 "Batches due",
                 "Includes overdue production",
+                { day },
               ],
               [
                 "Waste & expiry",
@@ -526,8 +534,8 @@ export default function Dashboard({ data, month, save, navigate }) {
                 "Payment due",
                 `${receivables.length} unpaid direct sale${receivables.length === 1 ? "" : "s"}`,
               ],
-            ].map(([target, value, label, hint]) => (
-              <button key={target} onClick={() => navigate(target)}>
+            ].map(([target, value, label, hint, context]) => (
+              <button key={target} onClick={() => navigate(target, context)}>
                 <span>{label}</span>
                 <strong>{value}</strong>
                 <small>{hint}</small>

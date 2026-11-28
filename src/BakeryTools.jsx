@@ -1,16 +1,14 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
-  createOrder,
-  updateOrder,
   shoppingList,
   stockAlerts,
   recordWaste,
   scaleRecipe,
 } from "./business.js";
-import { acceptedQuoteIds, localDate } from "./planning.js";
+import { localDate } from "./planning.js";
 import { readBackups } from "./backupStorage.js";
 import { migrateData } from "./analytics.js";
-import { orderPaid } from "./ownerOps.js";
+import OrderQueueWorkspace from "./OrderQueueWorkspace.jsx";
 import PrintAction from "./PrintAction.jsx";
 import {
   removePurchaseOrder,
@@ -48,12 +46,11 @@ export default function BakeryTools({
         </p>
       )}
       {page === "Orders" ? (
-        <Orders
+        <OrderQueueWorkspace
           data={data}
           act={act}
           navigate={navigate}
-          quoteId={context.quoteId}
-          orderId={context.orderId}
+          context={context}
         />
       ) : page === "Shopping list" ? (
         <Shopping data={data} act={act} initialDay={context.day} />
@@ -65,281 +62,6 @@ export default function BakeryTools({
         <Backups data={data} act={act} restore={restore} />
       )}
     </div>
-  );
-}
-function Orders({ data, act, navigate, quoteId: initialQuoteId, orderId }) {
-  const availableQuotes = useMemo(() => {
-    const accepted = acceptedQuoteIds(data.orders);
-    return data.quotes.filter((quote) => !accepted.has(quote.id));
-  }, [data.orders, data.quotes]);
-  const initialQuote = availableQuotes.find(
-    (quote) => quote.id === initialQuoteId,
-  );
-  const [quoteId, setQuote] = useState(initialQuote?.id || ""),
-    [pickupDate, setDate] = useState(
-      () => initialQuote?.requestedPickupDate || localDate(),
-    ),
-    [deposit, setDeposit] = useState(0),
-    [accepted, setAccepted] = useState(false),
-    [visibleOrders, setVisibleOrders] = useState(30);
-  const selected = data.orders.find((order) => order.id === orderId);
-  if (selected)
-    return (
-      <>
-        <div className="planning-actions">
-          <button className="secondary" onClick={() => navigate("Orders")}>
-            All orders
-          </button>
-        </div>
-        <div className="recipe-grid">
-          <OrderCard
-            order={selected}
-            act={act}
-            data={data}
-            navigate={navigate}
-          />
-        </div>
-      </>
-    );
-  return (
-    <>
-      <section className="panel planning-form">
-        <h2>From quote to pickup</h2>
-        <p>
-          Accept a saved quote and create a linked production task. Deposits
-          track money received; revenue is recorded once, when fulfilled. Quote
-          totals retain the saved quote tax. New orders carry that breakdown
-          into the sale; historical orders keep their original totals.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (
-              act(() => createOrder(data, { quoteId, pickupDate, deposit }))
-            ) {
-              setDeposit(0);
-              setQuote("");
-              setDate(localDate());
-              setAccepted(true);
-            }
-          }}
-        >
-          <label>
-            Saved quote
-            <select
-              required
-              value={quoteId}
-              onChange={(e) => {
-                const id = e.target.value;
-                setQuote(id);
-                setDate(
-                  availableQuotes.find((quote) => quote.id === id)
-                    ?.requestedPickupDate || localDate(),
-                );
-                setAccepted(false);
-              }}
-            >
-              <option value="">Choose a quote</option>
-              {availableQuotes.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.customer || "Customer"} · {q.snapshot.recipeName} ·{" "}
-                  {money(q.snapshot.total)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="form-row">
-            <label>
-              Pickup date
-              <input
-                required
-                type="date"
-                value={pickupDate}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              Deposit received ($)
-              <input
-                required
-                type="number"
-                min="0"
-                step="0.01"
-                value={deposit}
-                onChange={(e) => setDeposit(e.target.value)}
-              />
-            </label>
-          </div>
-          <button className="primary" disabled={!quoteId}>
-            Accept quote & plan production
-          </button>
-        </form>
-      </section>
-      {accepted && (
-        <p className="positive" role="status">
-          Order accepted. Its production task is ready in the production plan.
-        </p>
-      )}
-      <div className="planning-actions">
-        <button className="secondary" onClick={() => navigate("Quotes")}>
-          Calculate a new quote
-        </button>
-        <button className="secondary" onClick={() => navigate("Daily planner")}>
-          View linked production tasks
-        </button>
-      </div>
-      <div className="section-top">
-        <h2>Customer orders</h2>
-      </div>
-      <div className="recipe-grid">
-        {[...data.orders]
-          .reverse()
-          .slice(0, visibleOrders)
-          .map((o) => (
-            <OrderCard
-              key={o.id}
-              order={o}
-              act={act}
-              data={data}
-              navigate={navigate}
-            />
-          ))}
-      </div>
-      {data.orders.length > visibleOrders && (
-        <button
-          className="secondary load-more"
-          onClick={() => setVisibleOrders((count) => count + 30)}
-        >
-          Show older orders
-        </button>
-      )}
-      {!data.orders.length && (
-        <p className="panel empty">
-          Save a quote, then accept it here to start an order.
-        </p>
-      )}
-    </>
-  );
-}
-function OrderCard({ order: o, act, data, navigate }) {
-  const [day, setDay] = useState(o.pickupDate);
-  const paid = orderPaid(data, o);
-  const linkedTask =
-    data.productionPlans.find(
-      (plan) => plan.orderId === o.id && plan.status === "planned",
-    ) || data.productionPlans.find((plan) => plan.orderId === o.id);
-  const pickupSlot = (data.pickupSlots || []).find(
-    (slot) => slot.id === o.pickupSlotId && slot.date === o.pickupDate,
-  );
-  return (
-    <section className="panel saved-quote">
-      <span className="pill">{o.status}</span>
-      <h3>{o.customer || "Customer order"}</h3>
-      {o.orderNumber && <p className="hint">{o.orderNumber}</p>}
-      <p>
-        {o.recipeName} · {o.portions} portions · Pickup {o.pickupDate}
-        {pickupSlot && ` · ${pickupSlot.start}–${pickupSlot.end}`}
-      </p>
-      <p>{o.notes}</p>
-      <dl>
-        {o.taxSnapshot && (
-          <>
-            <dt>Before sales tax</dt>
-            <dd>{money(o.taxSnapshot.net)}</dd>
-            <dt>Customer sales tax</dt>
-            <dd>{money(o.taxSnapshot.tax)}</dd>
-          </>
-        )}
-        <dt>Order total</dt>
-        <dd>{money(o.total)}</dd>
-        <dt>Received</dt>
-        <dd>{money(paid)}</dd>
-        <dt>Balance due</dt>
-        <dd>{money(o.total - paid)}</dd>
-      </dl>
-      {o.status === "open" && (
-        <>
-          <button
-            className="secondary"
-            onClick={() => navigate("Pickup windows", { orderId: o.id })}
-          >
-            {pickupSlot ? "View pickup confirmation" : "Assign pickup window"}
-          </button>
-          {linkedTask && (
-            <button
-              className="secondary"
-              onClick={() =>
-                navigate("Daily planner", {
-                  orderId: o.id,
-                  day: linkedTask.date,
-                })
-              }
-            >
-              View linked production
-            </button>
-          )}
-          <button
-            className="secondary"
-            onClick={() => navigate("Payments", { orderId: o.id })}
-          >
-            Record payment or refund
-          </button>
-          <button
-            className="secondary"
-            onClick={() => navigate("Documents", { orderId: o.id })}
-          >
-            Print invoice or pickup slip
-          </button>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              act(() =>
-                updateOrder(data, o.id, "reschedule", { pickupDate: day }),
-              );
-            }}
-          >
-            <label>
-              New pickup date
-              <input
-                required
-                type="date"
-                value={day}
-                onChange={(e) => setDay(e.target.value)}
-              />
-            </label>
-            <button className="secondary">Reschedule</button>
-          </form>
-          <div className="planning-actions">
-            <button
-              className="primary"
-              onClick={() => {
-                if (
-                  confirm(
-                    "Fulfill this paid order? Finished stock will be deducted and one sale recorded.",
-                  )
-                )
-                  act(() => updateOrder(data, o.id, "fulfill"));
-              }}
-            >
-              Fulfill order
-            </button>
-            <button
-              className="text-button"
-              onClick={() => {
-                if (
-                  confirm(
-                    "Cancel this order and remove pending tasks? Completed stock stays available. Reconcile any deposit refund separately; payment history is retained.",
-                  )
-                )
-                  act(() => updateOrder(data, o.id, "cancel"));
-              }}
-            >
-              Cancel order
-            </button>
-          </div>
-        </>
-      )}
-    </section>
   );
 }
 function Shopping({ data, act, initialDay }) {

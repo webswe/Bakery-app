@@ -1,0 +1,43 @@
+.order-intake-panel > summary,
+.order-card-options > summary {
+  cursor: pointer;
+}
+
+.order-intake-panel > summary {
+  font-weight: 700;
+}
+
+.order-intake-panel[open] > summary,
+.order-card-options[open] > summary {
+  margin-bottom: 12px;
+}
+
+.order-queue-count {
+  margin: 0 0 12px;
+}
+
+.order-queue-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-queue-status .order-needs-attention {
+  background: #fff1db;
+  color: #744818;
+}
+
+.order-ready {
+  margin: 12px 0;
+}
+
+.order-card-actions {
+  flex-wrap: wrap;
+}
+
+.order-card-options {
+  margin-top: 12px;
+}

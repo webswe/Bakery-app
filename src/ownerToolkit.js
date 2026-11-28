@@ -1,4 +1,5 @@
 import { recipePricingPlan } from "./recipePricing.js";
+import { productionRecipe } from "./planning.js";
 
 const clean = (value) => String(value || "").trim();
 const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || "");
@@ -105,10 +106,7 @@ export function productionTimeline(data, date, startTime = "06:00") {
   for (const plan of (data.productionPlans || []).filter(
     (entry) => entry.date === date && entry.status === "planned",
   )) {
-    const recipe =
-      plan.recipeSnapshot?.recipe ||
-      data.recipes.find((entry) => entry.id === plan.recipeId) ||
-      {};
+    const recipe = productionRecipe(plan, data.recipes) || {};
     const phases = [
       ["Prep", recipe.prepMinutes || recipe.laborMinutes || 0],
       ["Bake", recipe.bakeMinutes || 0],

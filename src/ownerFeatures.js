@@ -137,6 +137,13 @@ export const packingSteps = [
   "Customer name and pickup time",
 ];
 
+export function completedPackingSteps(order) {
+  const checked = Array.isArray(order.packingChecklist)
+    ? order.packingChecklist
+    : [];
+  return packingSteps.filter((step) => checked.includes(step));
+}
+
 export function togglePackingStep(data, orderId, step) {
   if (!packingSteps.includes(step)) throw Error("Unknown packing step.");
   const order = (data.orders || []).find((item) => item.id === orderId);

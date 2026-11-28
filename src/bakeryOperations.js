@@ -1,5 +1,6 @@
 import { recipeCostDetails } from "./recipePricing.js";
 import { localDay } from "./dateUtils.js";
+import { productionRecipe } from "./planning.js";
 
 export const commonAllergens = [
   "Milk",
@@ -166,10 +167,7 @@ export function capacityForecast(data, startDate, days = 7) {
     );
     const load = plans.reduce(
       (total, plan) => {
-        const recipe =
-          plan.recipeSnapshot?.recipe ||
-          data.recipes.find((entry) => entry.id === plan.recipeId) ||
-          {};
+        const recipe = productionRecipe(plan, data.recipes) || {};
         const batches = Number(plan.batches) || 0;
         total.prep +=
           (Number(recipe.prepMinutes) || Number(recipe.laborMinutes) || 0) *
