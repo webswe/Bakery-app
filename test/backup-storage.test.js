@@ -84,15 +84,35 @@ test("import validation keeps legacy fields and rejects unknown units", () => {
 
 const day = "2026-11-28";
 const backupKey = "bakery-ledger-backups-v1";
-const currentLedger = { items: [], recipes: [], sales: [], expenses: [], note: "working" };
+const currentLedger = {
+  items: [],
+  recipes: [],
+  sales: [],
+  expenses: [],
+  note: "working",
+};
 const restoredLedger = { ...currentLedger, note: "from backup" };
 
 test("only a missing active workspace is treated as a new install", () => {
-  assert.deepEqual(readStoredWorkspace(new MemoryStorage()), { data: null, raw: null });
-  for (const raw of ["", "{bad", "null", "[]", "{}", '{ "items": [null] }', '{ "items": [], "orders": {} }']) {
+  assert.deepEqual(readStoredWorkspace(new MemoryStorage()), {
+    data: null,
+    raw: null,
+  });
+  for (const raw of [
+    "",
+    "{bad",
+    "null",
+    "[]",
+    "{}",
+    '{ "items": [null] }',
+    '{ "items": [], "orders": {} }',
+  ]) {
     const storage = new MemoryStorage({ [storageKey]: raw });
     assert.throws(() => readStoredWorkspace(storage), /could not be read/);
-    assert.throws(() => persistWorkspace(storage, currentLedger, day), /restore a valid backup/i);
+    assert.throws(
+      () => persistWorkspace(storage, currentLedger, day),
+      /restore a valid backup/i,
+    );
     assert.equal(storage.getItem(storageKey), raw);
   }
 
@@ -104,7 +124,10 @@ test("only a missing active workspace is treated as a new install", () => {
 });
 
 test("mixed backup history cannot turn a successful active save into a failure", () => {
-  const history = JSON.stringify([null, { day: "2026-11-27", data: currentLedger }]);
+  const history = JSON.stringify([
+    null,
+    { day: "2026-11-27", data: currentLedger },
+  ]);
   const storage = new MemoryStorage({
     [storageKey]: JSON.stringify(currentLedger),
     [backupKey]: history,
@@ -112,14 +135,19 @@ test("mixed backup history cannot turn a successful active save into a failure",
   const raw = persistWorkspace(storage, restoredLedger, day);
   assert.equal(raw, storage.getItem(storageKey));
   assert.equal(storage.getItem("bakery-ledger-backups-unreadable-v1"), history);
-  assert.deepEqual(readBackups(storage).map((snapshot) => snapshot.day), ["2026-11-27", day]);
+  assert.deepEqual(
+    readBackups(storage).map((snapshot) => snapshot.day),
+    ["2026-11-27", day],
+  );
 });
 
 test("restore preserves present work even when there is already a daily snapshot", () => {
   const raw = JSON.stringify(currentLedger);
   const storage = new MemoryStorage({
     [storageKey]: raw,
-    [backupKey]: JSON.stringify([{ day, data: { items: [], note: "earlier today" } }]),
+    [backupKey]: JSON.stringify([
+      { day, data: { items: [], note: "earlier today" } },
+    ]),
   });
   persistWorkspace(storage, restoredLedger, day, true, raw);
   assert.deepEqual(readStoredWorkspace(storage).data, restoredLedger);
@@ -140,30 +168,53 @@ test("explicit recovery keeps the original unreadable bytes", () => {
 test("stale windows cannot replace the active workspace or create new checkpoints", () => {
   const raw = JSON.stringify(currentLedger);
   const storage = new MemoryStorage({ [storageKey]: raw });
-  const newer = persistWorkspace(storage, { ...currentLedger, note: "new save" }, day, false, raw);
+  const newer = persistWorkspace(
+    storage,
+    { ...currentLedger, note: "new save" },
+    day,
+    false,
+    raw,
+  );
   for (const restoring of [false, true])
     assert.throws(
       () => persistWorkspace(storage, restoredLedger, day, restoring, raw),
       /changed in another window/,
     );
   assert.equal(storage.getItem(storageKey), newer);
-  assert.equal(readBackups(storage).some((snapshot) => snapshot.beforeRestore), false);
+  assert.equal(
+    readBackups(storage).some((snapshot) => snapshot.beforeRestore),
+    false,
+  );
 });
 
 test("a failed restore keeps the active data and the preceding restore point", () => {
-  const storage = new MemoryStorage({ [storageKey]: JSON.stringify(currentLedger) });
+  const storage = new MemoryStorage({
+    [storageKey]: JSON.stringify(currentLedger),
+  });
   const raw = persistWorkspace(storage, restoredLedger, day, true);
   storage.failKey = storageKey;
-  assert.throws(() => persistWorkspace(storage, currentLedger, day, true, raw), /Could not save/);
+  assert.throws(
+    () => persistWorkspace(storage, currentLedger, day, true, raw),
+    /Could not save/,
+  );
   assert.equal(storage.getItem(storageKey), raw);
-  assert.deepEqual(readBackups(storage).find((snapshot) => snapshot.beforeRestore).data, currentLedger);
+  assert.deepEqual(
+    readBackups(storage).find((snapshot) => snapshot.beforeRestore).data,
+    currentLedger,
+  );
 });
 
 test("a backup with a recipe that still needs a unit conversion is restorable", () => {
   const file = {
     ...currentLedger,
     items: [{ id: "flour", name: "Flour", unit: "g", amount: 1000, price: 4 }],
-    recipes: [{ id: "bread", yield: 6, lines: [{ itemId: "flour", amount: 2, unit: "cup" }] }],
+    recipes: [
+      {
+        id: "bread",
+        yield: 6,
+        lines: [{ itemId: "flour", amount: 2, unit: "cup" }],
+      },
+    ],
   };
   assert.deepEqual(validateWorkspaceBackup(file), file);
 });

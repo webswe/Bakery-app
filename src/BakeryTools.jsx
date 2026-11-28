@@ -562,7 +562,10 @@ function Backups({ data, act, restore }) {
   } catch (e) {
     problem = e.message;
   }
-  const recoveredRaw = readOptionalStorage(localStorage, unreadableWorkspaceKey);
+  const recoveredRaw = readOptionalStorage(
+    localStorage,
+    unreadableWorkspaceKey,
+  );
   return (
     <section className="panel planning-form">
       <h2>Automatic daily backups</h2>
@@ -607,9 +610,14 @@ function Backups({ data, act, restore }) {
         </button>
       )}
       {[...history].reverse().map((b) => (
-        <div className="legend" key={b.beforeRestore ? "before-restore" : `${b.day}:${b.savedAt}`}>
+        <div
+          className="legend"
+          key={b.beforeRestore ? "before-restore" : `${b.day}:${b.savedAt}`}
+        >
           <span>
-            {b.beforeRestore ? "Before the last restore" : `Before changes on ${b.day}`}
+            {b.beforeRestore
+              ? "Before the last restore"
+              : `Before changes on ${b.day}`}
             <small>{b.savedAt}</small>
           </span>
           <div className="planning-actions">
@@ -617,7 +625,9 @@ function Backups({ data, act, restore }) {
               className="secondary"
               onClick={() =>
                 downloadBlob(
-                  b.beforeRestore ? "bakery-ledger-before-restore.json" : `bakery-ledger-backup-${b.day}.json`,
+                  b.beforeRestore
+                    ? "bakery-ledger-before-restore.json"
+                    : `bakery-ledger-backup-${b.day}.json`,
                   JSON.stringify(b.data, null, 2),
                 )
               }

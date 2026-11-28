@@ -6,7 +6,9 @@ export const inReportMonth = (record, month) =>
 
 export function monthlySummary(data, month) {
   const sales = data.sales.filter((sale) => inReportMonth(sale, month));
-  const expenses = data.expenses.filter((expense) => inReportMonth(expense, month));
+  const expenses = data.expenses.filter((expense) =>
+    inReportMonth(expense, month),
+  );
   const revenue = sales.reduce((n, s) => n + saleRevenue(s), 0),
     costs = sales.reduce((n, s) => n + s.cost, 0),
     overhead = expenses.reduce((n, e) => n + e.amount, 0);

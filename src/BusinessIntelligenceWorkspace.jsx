@@ -766,8 +766,12 @@ function SecureBackups({ data, save, restoreData }) {
     setNotice("");
     try {
       const next = await decryptWorkspace(await file.text(), password);
-      if (confirm("Restore this encrypted backup? The app will keep a copy of the current workspace first.") &&
-          restoreData(next)) {
+      if (
+        confirm(
+          "Restore this encrypted backup? The app will keep a copy of the current workspace first.",
+        ) &&
+        restoreData(next)
+      ) {
         setNotice("Encrypted backup restored.");
       }
     } catch (error) {
@@ -780,9 +784,12 @@ function SecureBackups({ data, save, restoreData }) {
       const result = await window.bakeryDesktop?.restoreDeviceBackup();
       if (!result) return;
       if (
-        confirm("Restore this daily device backup? The app will keep a copy of the current workspace first.") &&
+        confirm(
+          "Restore this daily device backup? The app will keep a copy of the current workspace first.",
+        ) &&
         restoreData(result.workspace)
-      ) setNotice("Daily device backup restored.");
+      )
+        setNotice("Daily device backup restored.");
     } catch (error) {
       setNotice(error.message);
     }

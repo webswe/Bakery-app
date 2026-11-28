@@ -236,7 +236,9 @@ function App() {
   });
   const { data } = workspace;
   const currentWorkspace = useRef(workspace);
-  const [lockConfig, setLockState] = useState(() => readWorkspaceLock(localStorage));
+  const [lockConfig, setLockState] = useState(() =>
+    readWorkspaceLock(localStorage),
+  );
   const [locked, setLocked] = useState(() => Boolean(lockConfig));
   const [showTutorial, setShowTutorial] = useState(
     () => !readOptionalStorage(localStorage, tutorialKey),
@@ -429,7 +431,11 @@ function App() {
     if (!desktop?.createDeviceBackup || workspace.raw === null) return;
     const day = today();
     const key = "bakery-ledger-device-backup-day-v1";
-    if (backupRequest.current?.day === day || readOptionalStorage(localStorage, key) === day) return;
+    if (
+      backupRequest.current?.day === day ||
+      readOptionalStorage(localStorage, key) === day
+    )
+      return;
     const request = { day };
     backupRequest.current = request;
     const retryOnNextSave = () => {
@@ -455,11 +461,19 @@ function App() {
   }
   function commitWorkspace(next, restoring = false) {
     if (currentWorkspace.current !== workspace)
-      throw Error("The workspace was updated while this action was open. Review the latest records and try again.");
+      throw Error(
+        "The workspace was updated while this action was open. Review the latest records and try again.",
+      );
     const savedData = restoring
       ? migrateData(validateWorkspaceBackup(next))
       : withChangeLog(data, next);
-    const raw = persistWorkspace(localStorage, savedData, today(), restoring, workspace.raw);
+    const raw = persistWorkspace(
+      localStorage,
+      savedData,
+      today(),
+      restoring,
+      workspace.raw,
+    );
     const saved = { data: savedData, raw };
     currentWorkspace.current = saved;
     setWorkspace(saved);
@@ -753,7 +767,11 @@ function App() {
     if (!file) return;
     try {
       const backup = parseWorkspaceBackup(await file.text());
-      if (confirm("Restore this backup? The app will keep a copy of the current workspace before replacing it."))
+      if (
+        confirm(
+          "Restore this backup? The app will keep a copy of the current workspace before replacing it.",
+        )
+      )
         save(backup, true);
     } catch (error) {
       setError("Backup could not be imported: " + error.message);

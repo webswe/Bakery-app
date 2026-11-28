@@ -24,6 +24,8 @@ try {
   await page.addInitScript(() => {
     localStorage.setItem("bakery-ledger-tutorial-v1", "complete");
     window.bakeryDesktop = {
+      getUpdateState: async () => ({ state: "idle" }),
+      onUpdateStatus: () => () => {},
       createDeviceBackup: async () => {
         sessionStorage.setItem("backup-requests", String(Number(sessionStorage.getItem("backup-requests") || 0) + 1));
         return { available: true };

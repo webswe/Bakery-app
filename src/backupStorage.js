@@ -9,20 +9,34 @@ const backupLimit = 14;
 const backupBudget = 1_500_000;
 const coreCollections = ["items", "recipes", "sales", "expenses"];
 const historyCollections = [
-  "orders", "quotes", "payments", "customers", "productionPlans",
-  "productionBatches", "productLots", "inventoryLots", "purchaseHistory",
+  "orders",
+  "quotes",
+  "payments",
+  "customers",
+  "productionPlans",
+  "productionBatches",
+  "productLots",
+  "inventoryLots",
+  "purchaseHistory",
 ];
-const isRecord = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+const isRecord = (value) =>
+  Boolean(value && typeof value === "object" && !Array.isArray(value));
 
 function isWorkspace(value) {
-  return isRecord(value) &&
+  return (
+    isRecord(value) &&
     coreCollections.some((key) => Array.isArray(value[key])) &&
-    coreCollections.every((key) =>
-      value[key] === undefined || (Array.isArray(value[key]) && value[key].every(isRecord)),
+    coreCollections.every(
+      (key) =>
+        value[key] === undefined ||
+        (Array.isArray(value[key]) && value[key].every(isRecord)),
     ) &&
-    historyCollections.every((key) =>
-      value[key] == null || (Array.isArray(value[key]) && value[key].every(isRecord)),
-    );
+    historyCollections.every(
+      (key) =>
+        value[key] == null ||
+        (Array.isArray(value[key]) && value[key].every(isRecord)),
+    )
+  );
 }
 
 function parseSavedWorkspace(raw) {
@@ -37,12 +51,19 @@ export function readStoredWorkspace(storage) {
     const raw = storage.getItem(storageKey);
     return { data: parseSavedWorkspace(raw), raw };
   } catch (cause) {
-    throw Error("Saved workspace data could not be read. Choose a backup to recover it.", { cause });
+    throw Error(
+      "Saved workspace data could not be read. Choose a backup to recover it.",
+      { cause },
+    );
   }
 }
 
 function isSnapshot(value) {
-  return isRecord(value) && /^\d{4}-\d{2}-\d{2}$/.test(value.day || "") && isWorkspace(value.data);
+  return (
+    isRecord(value) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.day || "") &&
+    isWorkspace(value.data)
+  );
 }
 
 function inspectHistory(raw) {
@@ -63,7 +84,8 @@ export function readBackups(storage) {
   const { snapshots } = inspectHistory(storage.getItem(backupKey));
   try {
     const checkpoint = JSON.parse(storage.getItem(beforeRestoreKey));
-    if (isSnapshot(checkpoint)) return [...snapshots, { ...checkpoint, beforeRestore: true }];
+    if (isSnapshot(checkpoint))
+      return [...snapshots, { ...checkpoint, beforeRestore: true }];
   } catch {
     // A damaged checkpoint does not invalidate other restore points.
   }
@@ -97,19 +119,29 @@ function saveDailyHistory(storage, data, day) {
   }
 }
 
-export function persistWorkspace(storage, next, day, restoring = false, expectedRaw) {
+export function persistWorkspace(
+  storage,
+  next,
+  day,
+  restoring = false,
+  expectedRaw,
+) {
   if (!isWorkspace(next)) throw Error("Could not save an invalid workspace.");
   const serialized = JSON.stringify(next);
   const previous = storage.getItem(storageKey);
   if (expectedRaw !== undefined && previous !== expectedRaw)
-    throw Error("The workspace changed in another window. Reload before saving or restoring.");
+    throw Error(
+      "The workspace changed in another window. Reload before saving or restoring.",
+    );
 
   let old = null;
   try {
     old = parseSavedWorkspace(previous);
   } catch {
     if (!restoring)
-      throw Error("Saved workspace is unreadable. Restore a valid backup before saving.");
+      throw Error(
+        "Saved workspace is unreadable. Restore a valid backup before saving.",
+      );
   }
 
   let checkpointKey;
@@ -141,17 +173,22 @@ export function persistWorkspace(storage, next, day, restoring = false, expected
         // The active workspace remains the source of truth.
       }
     }
-    throw Error("Could not save the workspace. Check available storage and try again.", { cause });
+    throw Error(
+      "Could not save the workspace. Check available storage and try again.",
+      { cause },
+    );
   }
 
   if (!restoring && old) saveDailyHistory(storage, old, day);
   return serialized;
 }
 
-const finiteAmount = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
+const finiteAmount = (value) =>
+  value !== null && value !== "" && Number.isFinite(Number(value));
 
 export function validateWorkspaceBackup(backup) {
-  if (!isWorkspace(backup)) throw Error("This is not a valid Bakery Ledger backup.");
+  if (!isWorkspace(backup))
+    throw Error("This is not a valid Bakery Ledger backup.");
   for (const item of backup.items || []) {
     if (
       !item.id ||
@@ -169,9 +206,13 @@ export function validateWorkspaceBackup(backup) {
       !finiteAmount(recipe.yield) ||
       !(recipe.yield > 0) ||
       !Array.isArray(recipe.lines) ||
-      !recipe.lines.every((line) =>
-        isRecord(line) && line.itemId && Object.hasOwn(units, line.unit) &&
-        finiteAmount(line.amount) && line.amount > 0,
+      !recipe.lines.every(
+        (line) =>
+          isRecord(line) &&
+          line.itemId &&
+          Object.hasOwn(units, line.unit) &&
+          finiteAmount(line.amount) &&
+          line.amount > 0,
       )
     )
       throw Error("Invalid recipe in this backup.");

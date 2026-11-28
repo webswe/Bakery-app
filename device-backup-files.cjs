@@ -24,7 +24,9 @@ async function writeDeviceBackup(folder, day, encrypted) {
   let kept = 1;
   try {
     const files = (await fs.readdir(folder))
-      .filter((name) => /^Bakery-Ledger-device-\d{4}-\d{2}-\d{2}\.bkl-device$/.test(name))
+      .filter((name) =>
+        /^Bakery-Ledger-device-\d{4}-\d{2}-\d{2}\.bkl-device$/.test(name),
+      )
       .sort();
     kept = files.length;
     for (const old of files.slice(0, -30)) {

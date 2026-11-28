@@ -47,7 +47,10 @@ test("incomplete legacy data gains safe empty collections", () => {
 
 test("undated legacy records stay in the ledger and out of monthly totals", () => {
   const data = migrateData({
-    sales: [{ id: "undated", total: 50 }, { date: "2026-11-28", total: 35, cost: 10 }],
+    sales: [
+      { id: "undated", total: 50 },
+      { date: "2026-11-28", total: 35, cost: 10 },
+    ],
     expenses: [{ id: "undated-expense", date: null, amount: 8 }],
   });
   assert.equal(monthlySummary(data, "2026-11").revenue, 35);

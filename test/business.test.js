@@ -178,14 +178,14 @@ test("daily backups retain first pre-change state, cap history, and block destru
       setItem: (k, v) => map.set(k, v),
     };
   storage.setItem(storageKey, JSON.stringify(fixture()));
-  persistWorkspace(storage, { n: 1 }, "2026-10-01");
-  persistWorkspace(storage, { n: 2 }, "2026-10-01");
+  persistWorkspace(storage, { items: [], n: 1 }, "2026-10-01");
+  persistWorkspace(storage, { items: [], n: 2 }, "2026-10-01");
   assert.equal(readBackups(storage).length, 1);
   assert.equal(readBackups(storage)[0].data.customField, "keep");
   for (let i = 2; i <= 16; i++)
     persistWorkspace(
       storage,
-      { n: i },
+      { items: [], n: i },
       "2026-10-" + String(i).padStart(2, "0"),
     );
   assert.equal(readBackups(storage).length, 14);
@@ -199,14 +199,17 @@ test("daily backups retain first pre-change state, cap history, and block destru
             throw Error("quota");
           },
         },
-        { bad: true },
+        { items: [], bad: true },
         "2026-10-17",
       ),
-    /quota/,
+    /Could not save the workspace/,
   );
   assert.equal(storage.getItem(storageKey), previous);
   storage.setItem(storageKey, "invalid");
-  assert.throws(() => persistWorkspace(storage, {}, "2026-10-17"));
+  assert.throws(
+    () => persistWorkspace(storage, { items: [] }, "2026-10-17"),
+    /restore a valid backup/i,
+  );
   assert.equal(storage.getItem(storageKey), "invalid");
 });
 

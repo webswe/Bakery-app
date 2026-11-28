@@ -18,14 +18,6 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - name: Capture formatted recovery changes
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          npx prettier --write src/backupStorage.js src/security.js src/main.jsx src/BakeryTools.jsx src/BusinessIntelligenceWorkspace.jsx src/WorkspaceRecovery.jsx src/AppErrorBoundary.jsx device-backup-files.cjs desktop.cjs package.json src/analytics.js test/backup-storage.test.js test/analytics.test.js test/device-backup-files.test.js
-          echo RECOVERY_DIFF_BEGIN
-          git --no-pager diff --no-color -- src/backupStorage.js src/security.js src/main.jsx src/BakeryTools.jsx src/BusinessIntelligenceWorkspace.jsx src/WorkspaceRecovery.jsx src/AppErrorBoundary.jsx device-backup-files.cjs desktop.cjs package.json src/analytics.js test/backup-storage.test.js test/analytics.test.js test/device-backup-files.test.js
-          echo RECOVERY_DIFF_END
       - run: npm test
       - run: npm run format:check
       - run: npm run build
