@@ -11,6 +11,7 @@ import {
   wasteAnalysis,
 } from "./ownerOps.js";
 import { lotAlerts } from "./inventoryLots.js";
+import { orderPaymentBalance } from "./paymentLedger.js";
 import {
   localDate,
   productionRecipe,
@@ -1086,13 +1087,10 @@ function SupplierPrices({ data }) {
 }
 
 function Payments({ data, act, initialOrderId, navigate }) {
-  const openOrders = data.orders.filter(
-    (order) => order.status !== "cancelled",
-  );
   const [orderId, setOrderId] = useState(
     () =>
-      openOrders.find((order) => order.id === initialOrderId)?.id ||
-      openOrders[0]?.id ||
+      data.orders.find((order) => order.id === initialOrderId)?.id ||
+      data.orders.find((order) => order.status !== "cancelled")?.id ||
       "",
   );
   const [amount, setAmount] = useState("");
@@ -1100,8 +1098,19 @@ function Payments({ data, act, initialOrderId, navigate }) {
   const [method, setMethod] = useState("Cash");
   const [date, setDate] = useState(localDate());
   const order = data.orders.find((item) => item.id === orderId);
+  const balance = order && orderPaymentBalance(data, order);
+  const refundOnly = order?.status === "cancelled";
+  const entryKind = refundOnly ? "refund" : kind;
+  const orderChoices = data.orders.filter(
+    (item) =>
+      item.status !== "cancelled" ||
+      item.id === orderId ||
+      orderPaid(data, item) > 0.005,
+  );
   const entries = [...(data.payments || [])]
-    .filter((payment) => !orderId || payment.orderId === orderId)
+    .filter(
+      (payment) => payment.orderId && (!orderId || payment.orderId === orderId),
+    )
     .reverse();
   return (
     <>
@@ -1123,7 +1132,7 @@ function Payments({ data, act, initialOrderId, navigate }) {
                 act(() =>
                   recordPayment(data, orderId, {
                     amount,
-                    kind,
+                    kind: entryKind,
                     method,
                     date,
                   }),
@@ -1140,10 +1149,13 @@ function Payments({ data, act, initialOrderId, navigate }) {
                 required
               >
                 <option value="">Choose an order</option>
-                {openOrders.map((item) => (
+                {orderChoices.map((item) => (
                   <option value={item.id} key={item.id}>
-                    {item.customer || item.recipeName} · balance{" "}
-                    {money(item.total - orderPaid(data, item))}
+                    {item.customer || item.recipeName} ·{" "}
+                    {item.status === "cancelled"
+                      ? `cancelled, ${money(Math.max(0, orderPaid(data, item)))} refundable`
+                      : money(Math.max(0, item.total - orderPaid(data, item))) +
+                        " balance"}
                   </option>
                 ))}
               </select>
@@ -1151,8 +1163,12 @@ function Payments({ data, act, initialOrderId, navigate }) {
             <div className="form-row">
               <label>
                 Entry type
-                <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="payment">Payment</option>
+                <select
+                  value={entryKind}
+                  disabled={refundOnly}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  {!refundOnly && <option value="payment">Payment</option>}
                   <option value="refund">Refund</option>
                 </select>
               </label>
@@ -1191,7 +1207,18 @@ function Payments({ data, act, initialOrderId, navigate }) {
                 />
               </label>
             </div>
-            <button className="primary">Record {kind}</button>
+            {refundOnly && (
+              <p className="hint">
+                This order is cancelled. Record any money returned to the
+                customer as a refund.
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={!order || (refundOnly && balance.paid <= 0.005)}
+            >
+              Record {entryKind}
+            </button>
           </form>
         </section>
         <section className="panel receipt">
@@ -1203,10 +1230,20 @@ function Payments({ data, act, initialOrderId, navigate }) {
               <dd>{order.recipeName}</dd>
               <dt>Total</dt>
               <dd>{money(order.total)}</dd>
-              <dt>Paid</dt>
-              <dd>{money(orderPaid(data, order))}</dd>
-              <dt>Balance</dt>
-              <dd>{money(order.total - orderPaid(data, order))}</dd>
+              {balance.opening > 0 && (
+                <>
+                  <dt>Carried from older records</dt>
+                  <dd>{money(balance.opening)}</dd>
+                </>
+              )}
+              <dt>{refundOnly ? "Refundable amount" : "Paid after refunds"}</dt>
+              <dd>{money(Math.max(0, balance.paid))}</dd>
+              {order.status === "open" && (
+                <>
+                  <dt>Balance due</dt>
+                  <dd>{money(Math.max(0, order.total - balance.paid))}</dd>
+                </>
+              )}
             </dl>
           )}
           <PrintAction>Preview receipt</PrintAction>

@@ -304,7 +304,13 @@ export function ItemFields({ item: i = {}, taxRates }) {
     </>
   );
 }
-export function RecipeFields({ recipe: r = {}, items, data, save }) {
+export function RecipeFields({
+  recipe: r = {},
+  items,
+  data,
+  save,
+  onStructureChange,
+}) {
   const savedSale = recipeSaleDetails(r);
   const [lines, setLines] = useState(
       (r.lines || []).map((l) => ({ ...l, key: uid() })),
@@ -316,6 +322,11 @@ export function RecipeFields({ recipe: r = {}, items, data, save }) {
   let total = 0,
     ingredientTotal = 0,
     packagingTotal = 0;
+
+  function changeStructure(nextLines) {
+    setLines(nextLines);
+    onStructureChange?.(nextLines);
+  }
 
   function savePreset(kind, message) {
     const name = prompt(message);
@@ -602,7 +613,7 @@ export function RecipeFields({ recipe: r = {}, items, data, save }) {
             className="preset-chip"
             key={preset.id}
             onClick={() =>
-              setLines([
+              changeStructure([
                 ...lines,
                 ...preset.lines.map((line) => ({ ...line, key: uid() })),
               ])
@@ -661,7 +672,9 @@ export function RecipeFields({ recipe: r = {}, items, data, save }) {
                 type="button"
                 className="icon-button"
                 aria-label="Remove recipe item"
-                onClick={() => setLines(lines.filter((_, n) => n !== index))}
+                onClick={() =>
+                  changeStructure(lines.filter((_, n) => n !== index))
+                }
               >
                 <Trash2 size={17} />
               </button>
@@ -678,7 +691,7 @@ export function RecipeFields({ recipe: r = {}, items, data, save }) {
         className="secondary"
         disabled={!items.length}
         onClick={() =>
-          setLines([
+          changeStructure([
             ...lines,
             { key: uid(), itemId: items[0].id, amount: 1, unit: items[0].unit },
           ])

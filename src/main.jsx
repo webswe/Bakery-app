@@ -1,6 +1,11 @@
 import { applyPurchaseTaxRates, purchaseTax, taxRate } from "./taxation.js";
 import Operations, { SaleFields } from "./InventoryWorkspace.jsx";
-import { addPresets, sellMany, fullCost } from "./operations.js";
+import {
+  addPresets,
+  removeDirectSale,
+  sellMany,
+  fullCost,
+} from "./operations.js";
 import Dashboard from "./Dashboard.jsx";
 import { inReportMonth, migrateData } from "./analytics.js";
 import BakeryTools from "./BakeryTools.jsx";
@@ -30,7 +35,7 @@ import SupportWorkspace from "./SupportWorkspace.jsx";
 import DataCleanupWorkspace from "./DataCleanupWorkspace.jsx";
 import ExpenseWorkspace from "./ExpenseWorkspace.jsx";
 import ExpenseFields from "./ExpenseFields.jsx";
-import { saveExpense } from "./expenses.js";
+import { removeExpense, saveExpense } from "./expenses.js";
 import PricingDeskWorkspace from "./PricingDeskWorkspace.jsx";
 import { removeRecipe, saveRecipeRevision } from "./bakeryOperations.js";
 import {
@@ -51,7 +56,6 @@ import { normalizeDashboardConfig } from "./dashboardConfig.js";
 import { ensureCustomer } from "./customerOps.js";
 import { parseQuantity } from "./quantity.js";
 import { removeInventoryItem } from "./inventoryCatalog.js";
-import { restoreProductLots } from "./productLots.js";
 import {
   sections,
   pages,
@@ -254,6 +258,7 @@ function App() {
     readRecentPages(localStorage),
   );
   const quickNav = useRef(null);
+  const modalForm = useRef(null);
   const backupRequest = useRef(null);
   const [route, setRoute] = useState(() => readRoute(window.location.hash));
   const { page, context: routeContext } = route;
@@ -497,6 +502,24 @@ function App() {
     setUndo({ previous: data, after: currentWorkspace.current, message });
     return true;
   }
+  function deleteActivity(row) {
+    const sale = row.type === "Sale";
+    const hasPayments =
+      sale && (data.payments || []).some((entry) => entry.saleId === row.id);
+    const message = hasPayments
+      ? "Delete this sale and its recorded payment and refund entries? Any tracked finished stock will be restored."
+      : `Delete this ${sale ? "sale" : "expense"}?`;
+    if (!confirm(message)) return;
+    try {
+      const next = sale
+        ? removeDirectSale(data, row.id)
+        : removeExpense(data, row.id);
+      saveWithUndo(next, `${row.type} deleted.`);
+    } catch (error) {
+      setError(error.message);
+    }
+  }
+
   const pinnedPages = data.settings?.qol?.pinnedPages || [];
   function togglePinnedPage(target) {
     const next = pinnedPages.includes(target)
@@ -523,16 +546,22 @@ function App() {
       restoredDraft: Boolean(draft),
     });
   }
-  function saveModalDraft(event) {
-    if (!modal || !["item", "recipe", "expense"].includes(modal.type)) return;
-    const form = event.currentTarget;
+  function saveModalDraft(form, recipeLines) {
+    if (!form || !modal || !["item", "recipe", "expense"].includes(modal.type))
+      return;
     const draft = Object.fromEntries(new FormData(form));
     if (modal.type === "recipe")
-      draft.lines = [...form.querySelectorAll("[data-line]")].map((row) => ({
-        itemId: row.querySelector('[name="itemId"]')?.value,
-        amount: row.querySelector('[name="quantity"]')?.value,
-        unit: row.querySelector('[name="lineUnit"]')?.value,
-      }));
+      draft.lines = recipeLines
+        ? recipeLines.map(({ itemId, amount, unit }) => ({
+            itemId,
+            amount,
+            unit,
+          }))
+        : [...form.querySelectorAll("[data-line]")].map((row) => ({
+            itemId: row.querySelector('[name="itemId"]')?.value,
+            amount: row.querySelector('[name="quantity"]')?.value,
+            unit: row.querySelector('[name="lineUnit"]')?.value,
+          }));
     const saved = writeOptionalStorage(
       localStorage,
       modalDraftKey(modal.type, modal.value),
@@ -1332,40 +1361,7 @@ function App() {
                                   : "Delete transaction"
                               }
                               className="icon-button"
-                              onClick={() => {
-                                if (confirm("Delete this transaction?"))
-                                  saveWithUndo(
-                                    {
-                                      ...data,
-                                      products: s.stockTracked
-                                        ? {
-                                            ...data.products,
-                                            [s.recipeId]: {
-                                              quantity:
-                                                (data.products[s.recipeId]
-                                                  ?.quantity || 0) + s.quantity,
-                                              value:
-                                                (data.products[s.recipeId]
-                                                  ?.value || 0) + s.cost,
-                                            },
-                                          }
-                                        : data.products,
-                                      productLots: s.stockTracked
-                                        ? restoreProductLots(
-                                            data.productLots || [],
-                                            s.productLotUsage,
-                                          )
-                                        : data.productLots,
-                                      sales: data.sales.filter(
-                                        (x) => x.id !== s.id,
-                                      ),
-                                      expenses: data.expenses.filter(
-                                        (x) => x.id !== s.id,
-                                      ),
-                                    },
-                                    `${s.type} deleted.`,
-                                  );
-                              }}
+                              onClick={() => deleteActivity(s)}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -1484,7 +1480,11 @@ function App() {
                 <X />
               </button>
             </div>
-            <form onSubmit={submit} onInput={saveModalDraft}>
+            <form
+              ref={modalForm}
+              onSubmit={submit}
+              onInput={(event) => saveModalDraft(event.currentTarget)}
+            >
               {modalDraftSaved === false && (
                 <p className="hint" role="status">
                   Draft autosave is unavailable. Save this form before closing
@@ -1568,6 +1568,9 @@ function App() {
                   items={data.items}
                   data={data}
                   save={save}
+                  onStructureChange={(lines) =>
+                    saveModalDraft(modalForm.current, lines)
+                  }
                 />
               ) : modal.type === "sale" ? (
                 <SaleFields data={data} />
