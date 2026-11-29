@@ -6737,6 +6737,12 @@ button.secondary {
   color: #96532d;
   font-weight: 800;
 }
+.recipe-ingredient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
 .recipe-preset-tools {
   display: flex;
   flex-wrap: wrap;

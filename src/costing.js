@@ -14,6 +14,7 @@ export const units = {
   quart: ["volume", 946.352946],
   gallon: ["volume", 3785.411784],
   each: ["count", 1],
+  cookie: ["count", 1],
   can: ["can", 1],
   stick: ["stick", 1],
 };
@@ -32,6 +33,7 @@ export const unitLabels = {
   quart: "US quarts",
   gallon: "US gallons",
   each: "each",
+  cookie: "Cookies",
   can: "can",
   stick: "stick",
 };
@@ -80,6 +82,8 @@ export function convertItem(amount, from, to, item = {}) {
     throw Error("Enter a nonnegative quantity.");
   if (!units[from] || !units[to]) throw Error("Unknown unit");
   if (from === to) return +amount;
+  if (units[from][0] === "count" && units[to][0] === "count")
+    return convert(amount, from, to);
   const density = item.gramsPerCup
     ? item.gramsPerCup / units.cup[1]
     : item.gramsPerTbsp
@@ -87,20 +91,13 @@ export function convertItem(amount, from, to, item = {}) {
       : item.gramsPerTsp
         ? item.gramsPerTsp / units.tsp[1]
         : item.density;
-  const weight = (unit) =>
-    unit === "can"
-      ? item.gramsPerCan
-      : unit === "each"
-        ? item.gramsPerEach
-        : unit === "stick"
-          ? item.gramsPerStick
-          : null;
-  const weightLabel = (unit) =>
-    ({
-      can: "grams per can",
-      each: "grams per piece",
-      stick: "grams per stick",
-    })[unit] || "weight";
+  const pieces = {
+    can: [item.gramsPerCan, "grams per can"],
+    count: [item.gramsPerEach, "grams per piece"],
+    stick: [item.gramsPerStick, "grams per stick"],
+  };
+  const sourcePiece = pieces[units[from][0]];
+  const targetPiece = pieces[units[to][0]];
   const measureWeight = (unit) =>
     ({
       cup: item.gramsPerCup,
@@ -109,20 +106,20 @@ export function convertItem(amount, from, to, item = {}) {
     })[unit] || null;
   let source = from,
     value = +amount;
-  if (["can", "each", "stick"].includes(from)) {
-    if (!(weight(from) > 0))
-      throw Error(`Set ${weightLabel(from)} for this ingredient.`);
+  if (sourcePiece) {
+    const [weight, label] = sourcePiece;
+    if (!(weight > 0)) throw Error(`Set ${label} for this ingredient.`);
     source = "g";
-    value *= weight(from);
+    value *= weight;
   }
-  if (["can", "each", "stick"].includes(to)) {
-    if (!(weight(to) > 0))
-      throw Error(`Set ${weightLabel(to)} for this ingredient.`);
+  if (targetPiece) {
+    const [weight, label] = targetPiece;
+    if (!(weight > 0)) throw Error(`Set ${label} for this ingredient.`);
     const grams =
       units[source][0] === "volume" && measureWeight(source)
         ? value * measureWeight(source)
         : convert(value, source, "g", density);
-    return grams / weight(to);
+    return grams / weight;
   }
   if (
     units[source][0] === "volume" &&

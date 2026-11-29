@@ -1,4 +1,4 @@
-import { applyPurchaseTaxRates, purchaseTax, taxRate } from "./taxation.js";
+import { applyPurchaseTaxRates, taxRate } from "./taxation.js";
 import Operations, { SaleFields } from "./InventoryWorkspace.jsx";
 import {
   addPresets,
@@ -55,7 +55,7 @@ import {
 import { normalizeDashboardConfig } from "./dashboardConfig.js";
 import { ensureCustomer } from "./customerOps.js";
 import { parseQuantity } from "./quantity.js";
-import { removeInventoryItem } from "./inventoryCatalog.js";
+import { removeInventoryItem, saveInventoryItem } from "./inventoryCatalog.js";
 import {
   sections,
   pages,
@@ -95,7 +95,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { lineCost, convertItem } from "./costing.js";
+import { lineCost } from "./costing.js";
 import { localDay, money } from "./uiFormatters.js";
 import AppErrorBoundary from "./AppErrorBoundary.jsx";
 import { readWorkspaceLock, workspaceLockKey } from "./security.js";
@@ -583,6 +583,20 @@ function App() {
     setModalDirty(false);
     setModal(null);
   }
+  function createRecipeIngredient(fields) {
+    const { item, workspace: next } = saveInventoryItem(
+      data,
+      {
+        ...fields,
+        type: "ingredient",
+        taxCategory: "food",
+        tax: data.taxRates.food,
+      },
+      uid(),
+    );
+    commitWorkspace(next);
+    return item;
+  }
   function deleteInventoryItem(item) {
     let next;
     try {
@@ -650,68 +664,12 @@ function App() {
         });
       }
       if (modal.type === "item") {
-        const item = {
-          ...modal.value,
-          needsPrice: false,
-          id: modal.value?.id || uid(),
-          name: f.name,
-          amount: +f.amount,
-          unit: f.unit,
-          price: +f.price,
-          taxMode: f.taxMode,
-          taxIncluded: f.taxMode !== "added",
-          tax: +f.tax || 0,
-          taxCategory: f.taxCategory,
-          gramsPerCup: +f.gramsPerCup || null,
-          gramsPerTbsp: +f.gramsPerTbsp || null,
-          gramsPerTsp: +f.gramsPerTsp || null,
-          gramsPerEach: +f.gramsPerEach || null,
-          gramsPerCan: +f.gramsPerCan || null,
-          gramsPerStick: +f.gramsPerStick || null,
-          supplier: f.supplier.trim(),
-          minStock: +f.minStock || 0,
-          expiryDate: f.expiryDate,
-          density: +f.density || null,
-          type: f.type,
-        };
-        if (modal.value?.stock && modal.value.unit !== item.unit)
-          item.stock = convertItem(
-            modal.value.stock,
-            modal.value.unit,
-            item.unit,
-            { ...modal.value, ...item },
-          );
-        const inventoryLots =
-          modal.value && modal.value.unit !== item.unit
-            ? (data.inventoryLots || []).map((lot) =>
-                lot.itemId === item.id
-                  ? {
-                      ...lot,
-                      quantity: convertItem(
-                        lot.quantity,
-                        modal.value.unit,
-                        item.unit,
-                        { ...modal.value, ...item },
-                      ),
-                      remaining: convertItem(
-                        lot.remaining,
-                        modal.value.unit,
-                        item.unit,
-                        { ...modal.value, ...item },
-                      ),
-                      unit: item.unit,
-                    }
-                  : lot,
-              )
-            : data.inventoryLots;
-        if (!(item.amount > 0) || item.price < 0 || item.tax < 0)
-          throw Error("Enter valid quantities and prices.");
-        purchaseTax(item);
-        persist({
-          ...data,
-          items: [...data.items.filter((i) => i.id !== item.id), item],
-          inventoryLots,
-        });
+        const { workspace: next } = saveInventoryItem(
+          data,
+          f,
+          modal.value?.id || uid(),
+        );
+        persist(next);
       }
       if (modal.type === "recipe") {
         const lines = [...e.target.querySelectorAll("[data-line]")].map(
@@ -1483,7 +1441,10 @@ function App() {
             <form
               ref={modalForm}
               onSubmit={submit}
-              onInput={(event) => saveModalDraft(event.currentTarget)}
+              onInput={(event) => {
+                if (event.target.form === event.currentTarget)
+                  saveModalDraft(event.currentTarget);
+              }}
             >
               {modalDraftSaved === false && (
                 <p className="hint" role="status">
@@ -1568,6 +1529,7 @@ function App() {
                   items={data.items}
                   data={data}
                   save={save}
+                  onCreateIngredient={createRecipeIngredient}
                   onStructureChange={(lines) =>
                     saveModalDraft(modalForm.current, lines)
                   }
