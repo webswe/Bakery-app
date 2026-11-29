@@ -12,6 +12,7 @@ try {
   }
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const page = await browser.newPage({ viewport: { width: 420, height: 840 } });
+  page.setDefaultTimeout(10000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("dialog", (dialog) => dialog.accept());
@@ -39,13 +40,13 @@ try {
   const entry = studio.getByRole("region", { name: "New ingredient" });
   const ingredientName = entry.getByLabel("Ingredient name");
   assert.equal(await ingredientName.evaluate((input) => input === document.activeElement), true);
-  assert.equal(await entry.getByLabel("Unit", { exact: true }).locator('option[value="cookie"]').textContent(), "Cookies");
+  assert.equal(await entry.locator('select[name="unit"]').locator('option[value="cookie"]').textContent(), "Cookies");
   const saveIngredient = entry.getByRole("button", { name: "Save ingredient", exact: true });
   await saveIngredient.click();
   assert.equal(await entry.isVisible(), true, "A blank ingredient should fail native validation");
   await ingredientName.fill("Chocolate sandwich cookies");
   await entry.getByLabel("Net package quantity").fill("8");
-  await entry.getByLabel("Unit", { exact: true }).selectOption("cookie");
+  await entry.locator('select[name="unit"]').selectOption("cookie");
   await entry.getByLabel("Package price ($)").fill("4");
   await entry.getByLabel("Package price ($)").press("Enter");
 

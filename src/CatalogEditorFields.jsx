@@ -351,10 +351,7 @@ function RecipeIngredientEntry({ foodTax, onSave, children }) {
       {open && (
         <section className="conversion-box" aria-label="New ingredient">
           {/* Keep ingredient and recipe validation independent in the same editor. */}
-          {createPortal(
-            <form id={formId} onSubmit={submit} />,
-            document.body,
-          )}
+          {createPortal(<form id={formId} onSubmit={submit} />, document.body)}
           <h3>New ingredient</h3>
           <p className="hint">
             Saves to Ingredients &amp; Packaging and adds a line to this recipe.
@@ -449,6 +446,13 @@ export function RecipeFields({
   function changeStructure(nextLines) {
     setLines(nextLines);
     onStructureChange?.(nextLines);
+  }
+
+  function addItem(item) {
+    changeStructure([
+      ...lines,
+      { key: uid(), itemId: item.id, amount: 1, unit: item.unit },
+    ]);
   }
 
   function savePreset(kind, message) {
@@ -811,24 +815,13 @@ export function RecipeFields({
       })}
       <RecipeIngredientEntry
         foodTax={data.taxRates.food}
-        onSave={(fields) => {
-          const item = onCreateIngredient(fields);
-          changeStructure([
-            ...lines,
-            { key: uid(), itemId: item.id, amount: 1, unit: item.unit },
-          ]);
-        }}
+        onSave={(fields) => addItem(onCreateIngredient(fields))}
       >
         <button
           type="button"
           className="secondary"
           disabled={!items.length}
-          onClick={() =>
-            changeStructure([
-              ...lines,
-              { key: uid(), itemId: items[0].id, amount: 1, unit: items[0].unit },
-            ])
-          }
+          onClick={() => addItem(items[0])}
         >
           <Plus size={16} />
           Add existing ingredient or packaging
