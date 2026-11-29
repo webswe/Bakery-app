@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { removeInventoryItem } from "../src/inventoryCatalog.js";
+import {
+  removeInventoryItem,
+  saveInventoryItem,
+} from "../src/inventoryCatalog.js";
 
 const fixture = () => ({
   items: [
@@ -25,4 +28,55 @@ test("inventory deletion removes the catalog item and retains history", () => {
     false,
   );
   assert.equal(next.purchaseHistory[0].itemName, "Sprinkles");
+});
+
+const cookiePackageFields = {
+  name: " Chocolate cookies ",
+  amount: "8",
+  unit: "cookie",
+  price: "4",
+  type: "ingredient",
+  taxCategory: "food",
+  taxMode: "added",
+  tax: "5",
+};
+
+test("saving a new ingredient leaves existing stock and recipe records intact", () => {
+  const data = fixture();
+  const { item, workspace } = saveInventoryItem(
+    data,
+    cookiePackageFields,
+    "cookies",
+  );
+  assert.equal(item.name, "Chocolate cookies");
+  assert.equal(item.amount, 8);
+  assert.equal(item.unit, "cookie");
+  assert.equal(item.price, 4);
+  assert.equal(item.taxMode, "added");
+  assert.equal(item.tax, 5);
+  assert.equal(item.stock || 0, 0);
+  assert.equal(workspace.items.at(-1), item);
+  assert.deepEqual(workspace.items.slice(0, -1), data.items);
+  assert.equal(workspace.recipes, data.recipes);
+  assert.equal(workspace.inventoryLots, data.inventoryLots);
+  assert.throws(
+    () => saveInventoryItem(data, { ...cookiePackageFields, name: " " }, "bad"),
+    /item name/,
+  );
+});
+
+test("editing a count item to cookies keeps its existing on-hand and lot counts", () => {
+  const data = {
+    ...fixture(),
+    items: [{ id: "cookies", name: "Cookies", stock: 6, unit: "each" }],
+    inventoryLots: [
+      { itemId: "cookies", quantity: 8, remaining: 6, unit: "each" },
+    ],
+  };
+  const result = saveInventoryItem(data, cookiePackageFields, "cookies");
+  assert.equal(result.item.stock, 6);
+  assert.deepEqual(result.workspace.inventoryLots, [
+    { itemId: "cookies", quantity: 8, remaining: 6, unit: "cookie" },
+  ]);
+  assert.equal(data.inventoryLots[0].unit, "each");
 });

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { saveRecipePreset } from "./bakeryOperations.js";
 import { lineCost, unitLabels, units } from "./costing.js";
@@ -9,9 +10,14 @@ import { money } from "./uiFormatters.js";
 
 const uid = () => crypto.randomUUID();
 
-function UnitSelect({ name, value, onChange }) {
+function UnitSelect({ name, value, onChange, form }) {
   return (
-    <select name={name} defaultValue={value || "g"} onChange={onChange}>
+    <select
+      name={name}
+      form={form}
+      defaultValue={value || "g"}
+      onChange={onChange}
+    >
       {Object.keys(units).map((u) => (
         <option key={u} value={u}>
           {unitLabels[u]}
@@ -304,12 +310,126 @@ export function ItemFields({ item: i = {}, taxRates }) {
     </>
   );
 }
+function RecipeIngredientEntry({ foodTax, onSave, children }) {
+  const formId = useId();
+  const toggle = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  function close() {
+    setOpen(false);
+    setError("");
+    toggle.current?.focus();
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      onSave(Object.fromEntries(new FormData(event.currentTarget)));
+      close();
+    } catch (error) {
+      setError(error.message);
+    }
+  }
+
+  return (
+    <>
+      <div className="recipe-ingredient-actions">
+        {children}
+        <button
+          ref={toggle}
+          type="button"
+          className="secondary"
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <Plus size={16} />
+          Add new ingredient
+        </button>
+      </div>
+      {open && (
+        <section className="conversion-box" aria-label="New ingredient">
+          {/* Keep ingredient and recipe validation independent in the same editor. */}
+          {createPortal(<form id={formId} onSubmit={submit} />, document.body)}
+          <h3>New ingredient</h3>
+          <p className="hint">
+            Saves to Ingredients &amp; Packaging and adds a line to this recipe.
+          </p>
+          <label>
+            Ingredient name
+            <input
+              form={formId}
+              name="name"
+              placeholder="e.g. Chocolate sandwich cookies"
+              required
+              autoFocus
+            />
+          </label>
+          <div className="form-row">
+            <label>
+              Net package quantity
+              <input
+                form={formId}
+                name="amount"
+                type="number"
+                min="0.001"
+                step="any"
+                required
+              />
+            </label>
+            <label>
+              Unit
+              <UnitSelect form={formId} name="unit" value="g" />
+            </label>
+          </div>
+          <div className="form-row">
+            <label>
+              Package price ($)
+              <input
+                form={formId}
+                name="price"
+                type="number"
+                min="0"
+                step="0.01"
+                required
+              />
+            </label>
+            <label>
+              Purchase tax treatment
+              <select form={formId} name="taxMode" defaultValue="added">
+                <option value="added">Add {foodTax}% food tax</option>
+                <option value="included">Tax already included</option>
+                <option value="exempt">Tax exempt / no tax</option>
+              </select>
+            </label>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="recipe-ingredient-actions">
+            <button className="secondary" type="button" onClick={close}>
+              Cancel ingredient
+            </button>
+            <button className="primary" type="submit" form={formId}>
+              Save ingredient
+            </button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function RecipeFields({
   recipe: r = {},
   items,
   data,
   save,
   onStructureChange,
+  onCreateIngredient,
 }) {
   const savedSale = recipeSaleDetails(r);
   const [lines, setLines] = useState(
@@ -326,6 +446,13 @@ export function RecipeFields({
   function changeStructure(nextLines) {
     setLines(nextLines);
     onStructureChange?.(nextLines);
+  }
+
+  function addItem(item) {
+    changeStructure([
+      ...lines,
+      { key: uid(), itemId: item.id, amount: 1, unit: item.unit },
+    ]);
   }
 
   function savePreset(kind, message) {
@@ -686,20 +813,20 @@ export function RecipeFields({
           </div>
         );
       })}
-      <button
-        type="button"
-        className="secondary"
-        disabled={!items.length}
-        onClick={() =>
-          changeStructure([
-            ...lines,
-            { key: uid(), itemId: items[0].id, amount: 1, unit: items[0].unit },
-          ])
-        }
+      <RecipeIngredientEntry
+        foodTax={data.taxRates.food}
+        onSave={(fields) => addItem(onCreateIngredient(fields))}
       >
-        <Plus size={16} />
-        Add ingredient or packaging
-      </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!items.length}
+          onClick={() => addItem(items[0])}
+        >
+          <Plus size={16} />
+          Add existing ingredient or packaging
+        </button>
+      </RecipeIngredientEntry>
       {!!lines.length && (
         <div className="preset-save-actions">
           <span>Reuse these lines in other recipes:</span>

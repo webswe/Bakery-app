@@ -102,3 +102,23 @@ test("food and other purchase rates apply independently", () => {
     10.8,
   );
 });
+
+test("cookies cost by count and convert to each without a piece weight", () => {
+  const cookies = { id: "cookies", amount: 8, unit: "cookie", price: 4 };
+  assert.equal(convert(3, "cookie", "each"), 3);
+  assert.equal(convertItem(3, "each", "cookie"), 3);
+  assert.equal(
+    lineCost({ itemId: "cookies", amount: 3, unit: "cookie" }, [cookies]).cost,
+    1.5,
+  );
+  assert.equal(
+    lineCost({ itemId: "cookies", amount: 3, unit: "each" }, [cookies]).cost,
+    1.5,
+  );
+});
+
+test("cookie-to-weight conversions use the ingredient's weight per piece", () => {
+  assert.throws(() => convertItem(3, "cookie", "g"), /grams per piece/);
+  assert.equal(convertItem(3, "cookie", "g", { gramsPerEach: 18 }), 54);
+  assert.equal(convertItem(54, "g", "cookie", { gramsPerEach: 18 }), 3);
+});
