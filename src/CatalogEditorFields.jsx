@@ -500,7 +500,9 @@ function RecipeIngredientForm({
             min="0.001"
             step="any"
           />
-          <small className="hint">Allows this item to be measured by weight.</small>
+          <small className="hint">
+            Allows this item to be measured by weight.
+          </small>
         </label>
       )}
       <div className="form-row">
@@ -550,7 +552,7 @@ export function RecipeFields({
   onCreateIngredient,
 }) {
   const savedSale = recipeSaleDetails(r);
-  const [lines, setLines] = useState(
+  const [lines, setLines] = useState(() =>
       (r.lines || []).map((line) => ({
         ...line,
         key: uid(),
@@ -594,7 +596,8 @@ export function RecipeFields({
     }
   });
   const measurementsReady =
-    presetLines.component.length + presetLines.packaging.length === lines.length;
+    presetLines.component.length + presetLines.packaging.length ===
+    lines.length;
   const costsReady = rows.length > 0 && rows.every((row) => row.details);
   const materialsTotal = ingredientTotal + packagingTotal;
 
@@ -890,7 +893,7 @@ export function RecipeFields({
         Enter quantities for the whole batch, including boxes, utensils, and
         napkins. Decimals and fractions such as 0.5, 1/2, 1 1/2, and ½ are
         accepted. Cost reflects the amount used; packages show what you need to
-        buy.
+        buy. Unit choices depend on the item's saved conversions.
       </p>
       <div className="recipe-preset-tools">
         {[
@@ -923,7 +926,11 @@ export function RecipeFields({
       </div>
       {rows.map(({ line, item, details, error, hint }, index) => {
         const update = (patch) =>
-          setLines(lines.map((entry, n) => (n === index ? { ...entry, ...patch } : entry)));
+          setLines(
+            lines.map((entry, n) =>
+              n === index ? { ...entry, ...patch } : entry,
+            ),
+          );
         return (
           <div className="recipe-line" data-line key={line.key}>
             <select
@@ -939,7 +946,9 @@ export function RecipeFields({
             >
               {!item && (
                 <option value={line.itemId} disabled>
-                  {line.itemId ? "Item no longer in the catalog" : "Choose an item"}
+                  {line.itemId
+                    ? "Item no longer in the catalog"
+                    : "Choose an item"}
                 </option>
               )}
               {items.map((entry) => (

@@ -2,7 +2,10 @@ import { convertItem, units } from "./costing.js";
 import { purchaseTax } from "./taxation.js";
 
 const normalizeItemName = (name) =>
-  String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  String(name ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 
 export function findIngredientsByName(items, name) {
   const normalized = normalizeItemName(name);
