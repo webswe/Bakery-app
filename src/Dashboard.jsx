@@ -109,7 +109,9 @@ export default function Dashboard({
       setCustomizing(false);
   };
   const visible = (id) => !config.hidden.includes(id);
-  const dashboardAction = customizing ? "Save dashboard" : "Customize dashboard";
+  const dashboardAction = customizing
+    ? "Save dashboard"
+    : "Customize dashboard";
   const showFinancials = config.showSummary || config.showMetrics;
   const hasActivity = summary.orders > 0 || summary.expenses.length > 0;
   const monthLabel = new Intl.DateTimeFormat(undefined, {

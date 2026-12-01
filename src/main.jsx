@@ -949,16 +949,18 @@ function App() {
               className="workspace-tabs"
               aria-label={section.name + " pages"}
             >
-              {sectionTabs.map((name) => (
-                <button
-                  key={name}
-                  aria-current={page === name ? "page" : undefined}
-                  className={page === name ? "active" : ""}
-                  onClick={() => navigate(name)}
-                >
-                  {pages[name].label}
-                </button>
-              ))}
+              <div className="workspace-tab-list">
+                {sectionTabs.map((name) => (
+                  <button
+                    key={name}
+                    aria-current={page === name ? "page" : undefined}
+                    className={page === name ? "active" : ""}
+                    onClick={() => navigate(name)}
+                  >
+                    {pages[name].label}
+                  </button>
+                ))}
+              </div>
               {!!toolGroups.length && (
                 <select
                   className={activeTool ? "active" : ""}
@@ -967,7 +969,7 @@ function App() {
                   onChange={(event) => navigate(event.target.value)}
                 >
                   <option value="" disabled>
-                    More tools…
+                    More tools
                   </option>
                   {toolGroups.map(([label, names]) => (
                     <optgroup key={label} label={label}>
@@ -1439,13 +1441,16 @@ function App() {
                   </p>
                 )}
                 {modal.restoredDraft && modalDraftSaved !== false && (
-                  <p className="draft-status">Recovered your autosaved draft.</p>
+                  <p className="draft-status">
+                    Recovered your autosaved draft.
+                  </p>
                 )}
                 {modal.type === "tax" ? (
                   <>
                     <p className="hint">
                       Saved defaults for new purchases. Existing items and sales
-                      retain their rates; edit an item to change its purchase tax.
+                      retain their rates; edit an item to change its purchase
+                      tax.
                     </p>
                     <h3>Purchase-tax defaults</h3>
                     <label>
@@ -1485,9 +1490,9 @@ function App() {
                     <div className="conversion-box">
                       <h3>Customer sales tax</h3>
                       <p>
-                        Separate from tax paid on ingredients. Used for new quotes
-                        and direct sales. Recipe selling prices are treated as
-                        before-tax prices for new direct sales.
+                        Separate from tax paid on ingredients. Used for new
+                        quotes and direct sales. Recipe selling prices are
+                        treated as before-tax prices for new direct sales.
                       </p>
                       <label>
                         Default customer sales tax (%)

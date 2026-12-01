@@ -136,6 +136,8 @@ try {
   await nav.getByRole("button", { name: "Overview", exact: true }).click();
   await page.getByRole("heading", { name: "Monthly performance" }).waitFor();
   await expectFit("Phone overview");
+  const toolsSelect = await page.getByLabel("More overview pages", { exact: true }).boundingBox();
+  assert.ok(toolsSelect.x >= 0 && toolsSelect.x + toolsSelect.width <= 391);
   await capture("phone-overview", true);
   const search = page.getByRole("combobox", { name: /Search pages and records/ });
   await search.fill("recipes");

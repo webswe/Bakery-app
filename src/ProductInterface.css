@@ -321,11 +321,21 @@
     gap: 5px;
     margin: 0 0 var(--space-5);
     padding: 0 0 1px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     overflow: visible;
     border-top: 0;
     border-bottom: 1px solid var(--interface-line);
     background: transparent;
+  }
+
+  .workspace-tab-list {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 5px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
   }
 
   .content .workspace-tabs::after,
@@ -353,7 +363,8 @@
 
   .content .workspace-tabs select {
     min-height: 35px;
-    max-width: 100%;
+    max-width: 42%;
+    flex: 0 0 auto;
     margin-block: 3px;
     padding-inline: 8px;
     border-color: var(--interface-line);
@@ -1111,21 +1122,14 @@
       margin-top: 0;
     }
 
-    .content .workspace-tabs {
-      flex-wrap: nowrap;
+    .workspace-tab-list {
       gap: 2px;
-      overflow-x: auto;
-      overscroll-behavior-inline: contain;
     }
 
     .content .workspace-tabs button {
       min-height: 41px;
       padding-inline: 9px;
       font-size: var(--type-label);
-    }
-
-    .content .workspace-tabs select {
-      flex-shrink: 0;
     }
 
     .content .shortcut-strip :is(.recent-label, .recent-chip),
