@@ -1,16 +1,38 @@
 import React, { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, Settings2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Boxes,
+  ChartNoAxesCombined,
+  ChefHat,
+  ChevronDown,
+  CircleDollarSign,
+  PackageCheck,
+  ReceiptText,
+  Settings2,
+  Wallet,
+} from "lucide-react";
 import { saleRevenue } from "./taxation.js";
 import { monthlySummary, previousMonth } from "./analytics.js";
 import { stockAlerts } from "./business.js";
 import DashboardCustomizer from "./DashboardCustomizer.jsx";
+import RevenueCostChart from "./RevenueCostChart.jsx";
 import { normalizeDashboardConfig } from "./dashboardConfig.js";
 import { normalizeOwnerGoals, taskSummary } from "./ownerPlanning.js";
 import { localDay, money } from "./uiFormatters.js";
+import {
+  readOptionalStorage,
+  writeOptionalStorage,
+} from "./optionalWorkspaceStorage.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
 import { pickupIsDue } from "./pickupQueue.js";
 
-export default function Dashboard({ data, month, save, navigate }) {
+export default function Dashboard({
+  data,
+  month,
+  onMonthChange,
+  save,
+  navigate,
+}) {
   const savedConfig = normalizeDashboardConfig(data.settings?.dashboard);
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(savedConfig);
@@ -46,18 +68,7 @@ export default function Dashboard({ data, month, save, navigate }) {
       return groups;
     }, {}),
   ).sort((a, b) => b.revenue - a.revenue);
-  const max = Math.max(
-    1,
-    ...daily.flatMap((item) => [item.revenue, item.cost]),
-  );
   const maxRecipe = Math.max(1, ...grouped.map((item) => item.revenue));
-  const points = (key) =>
-    daily
-      .map(
-        (item, index) =>
-          `${72 + index * (650 / Math.max(1, days - 1))},${190 - (item[key] / max) * 150}`,
-      )
-      .join(" ");
   const alerts = stockAlerts(data);
   const outOfStock = data.items.filter((item) => (item.stock || 0) <= 0).length;
   const lowStock = alerts.filter((item) => (item.stock || 0) > 0).length;
@@ -94,103 +105,39 @@ export default function Dashboard({ data, month, save, navigate }) {
     )
     .reduce((total, plan) => total + (Number(plan.batches) || 0), 0);
   const closeCustomizer = () => {
-    save({ ...data, settings: { ...data.settings, dashboard: draft } });
-    setCustomizing(false);
+    if (save({ ...data, settings: { ...data.settings, dashboard: draft } }))
+      setCustomizing(false);
   };
   const visible = (id) => !config.hidden.includes(id);
+  const dashboardAction = customizing
+    ? "Save dashboard"
+    : "Customize dashboard";
+  const showFinancials = config.showSummary || config.showMetrics;
+  const hasActivity = summary.orders > 0 || summary.expenses.length > 0;
+  const monthLabel = new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${month}-01T12:00:00`));
+  const todayLabel = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+  }).format(new Date(`${day}T12:00:00`));
 
   const cards = {
     trend: (
       <section className="panel dashboard-card dashboard-wide" key="trend">
-        <PanelHeading
-          title="Revenue & costs"
-          text="Daily movement across the selected month."
-          badge={month}
-        />
-        <div className="chart-key">
-          <span>
-            <i />
-            Revenue
-          </span>
-          <span>
-            <i />
-            Total costs
-          </span>
-        </div>
-        <div className="chart-wrap">
-          <svg
-            viewBox="0 0 740 230"
-            role="img"
-            aria-label={`Revenue ${money(summary.revenue)} and costs ${money(summary.costs + summary.overhead)} for ${month}`}
-          >
-            {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
-              <g key={fraction}>
-                <line
-                  x1="67"
-                  y1={190 - fraction * 150}
-                  x2="725"
-                  y2={190 - fraction * 150}
-                  stroke="#e5ecef"
-                />
-                <text x="57" y={194 - fraction * 150} textAnchor="end">
-                  {money(max * fraction)}
-                </text>
-              </g>
-            ))}
-            {config.chartStyle === "bars" ? (
-              daily.map((item, index) => {
-                const width = 650 / days;
-                const x = 72 + index * width;
-                return (
-                  <g key={item.day}>
-                    <rect
-                      x={x}
-                      y={190 - (item.revenue / max) * 150}
-                      width={Math.max(2, width * 0.32)}
-                      height={(item.revenue / max) * 150}
-                      rx="2"
-                      className="revenue-bar"
-                    />
-                    <rect
-                      x={x + width * 0.35}
-                      y={190 - (item.cost / max) * 150}
-                      width={Math.max(2, width * 0.32)}
-                      height={(item.cost / max) * 150}
-                      rx="2"
-                      className="cost-bar"
-                    />
-                  </g>
-                );
-              })
-            ) : (
-              <>
-                <polygon
-                  points={`72,190 ${points("revenue")} 722,190`}
-                  className="revenue-area"
-                />
-                <polyline points={points("revenue")} className="revenue-line" />
-                <polyline points={points("cost")} className="cost-line" />
-              </>
-            )}
-            {daily.map(
-              (item, index) =>
-                (index === 0 || item.day % 5 === 0 || item.day === days) && (
-                  <text
-                    key={item.day}
-                    x={72 + index * (650 / Math.max(1, days - 1))}
-                    y="215"
-                    textAnchor="middle"
-                  >
-                    {item.day}
-                  </text>
-                ),
-            )}
-          </svg>
-        </div>
-        {!summary.orders && !summary.expenses.length && (
-          <p className="chart-empty">
-            Record sales and expenses to populate this chart.
-          </p>
+        <PanelHeading title="Revenue & costs" text={monthLabel} />
+        {hasActivity ? (
+          <RevenueCostChart
+            daily={daily}
+            style={config.chartStyle}
+            label={`Daily revenue and costs for ${monthLabel}. Revenue ${money(summary.revenue)}. Total costs ${money(summary.costs + summary.overhead)}.`}
+          />
+        ) : (
+          <div className="dashboard-chart-empty">
+            <ChartNoAxesCombined size={25} aria-hidden="true" />
+            <p>Record sales or expenses to see your monthly trend.</p>
+          </div>
         )}
       </section>
     ),
@@ -470,22 +417,85 @@ export default function Dashboard({ data, month, save, navigate }) {
     ),
   };
 
+  const todayRows = [
+    {
+      page: "Orders",
+      value: duePickups.length,
+      title: "Pickups due",
+      detail: overduePickups ? `${overduePickups} overdue` : "",
+      icon: PackageCheck,
+      context: { day },
+    },
+    {
+      page: "Daily planner",
+      value: data.productionPlans
+        .filter((plan) => plan.status === "planned" && plan.date <= day)
+        .reduce((total, plan) => total + plan.batches, 0),
+      title: "Batches due",
+      icon: ChefHat,
+      context: { day },
+    },
+    {
+      page: "Waste & expiry",
+      value: alerts.length,
+      title: "Stock alerts",
+      icon: Boxes,
+    },
+    {
+      page: "Receivables",
+      value: money(receivableDue),
+      title: "Payment due",
+      detail: receivables.length
+        ? `${receivables.length} unpaid sale${receivables.length === 1 ? "" : "s"}`
+        : "",
+      icon: Wallet,
+    },
+  ];
+  const financials = [
+    [
+      "Total revenue",
+      summary.revenue,
+      "Excludes recorded tax",
+      CircleDollarSign,
+    ],
+    ["Cost of goods", summary.costs, "Production costs", Boxes],
+    ["Operating expenses", summary.overhead, "Business expenses", ReceiptText],
+    ["Net profit", summary.profit, "After all costs", ChartNoAxesCombined],
+  ];
+
   return (
     <div className="owner-dashboard">
-      <div className="dashboard-actions">
-        <button
-          className="secondary"
-          onClick={() => {
-            if (customizing) closeCustomizer();
-            else {
-              setDraft(savedConfig);
-              setCustomizing(true);
-            }
-          }}
-        >
-          <Settings2 size={16} />
-          {customizing ? "Save dashboard" : "Customize dashboard"}
-        </button>
+      <div className="dashboard-period">
+        <h2>Monthly performance</h2>
+        <div className="dashboard-actions">
+          <label className="reporting-period">
+            <span>Month</span>
+            <input
+              aria-label="Reporting month"
+              type="month"
+              value={month}
+              onChange={(event) => {
+                if (event.target.value) onMonthChange(event.target.value);
+              }}
+            />
+          </label>
+          <button
+            className="secondary dashboard-customize"
+            aria-label={dashboardAction}
+            title={dashboardAction}
+            aria-expanded={customizing}
+            onClick={() => {
+              if (customizing) closeCustomizer();
+              else {
+                setDraft(savedConfig);
+                setCustomizing(true);
+              }
+            }}
+          >
+            <Settings2 size={16} aria-hidden="true" />
+            <span>{dashboardAction}</span>
+          </button>
+        </div>
       </div>
       {customizing && (
         <DashboardCustomizer
@@ -494,112 +504,96 @@ export default function Dashboard({ data, month, save, navigate }) {
           onClose={closeCustomizer}
         />
       )}
-      {config.showToday && (
-        <section className="today-board" aria-label="Today's work">
-          <div>
-            <span className="eyebrow">TODAY’S WORK</span>
-            <h2>Keep your bakery moving</h2>
-          </div>
-          <div className="today-grid">
-            {[
-              [
-                "Orders",
-                duePickups.length,
-                "Pickups due",
-                overduePickups
-                  ? `${overduePickups} overdue · review today’s queue`
-                  : "Open the queue through today",
-                { day },
-              ],
-              [
-                "Daily planner",
-                data.productionPlans
-                  .filter(
-                    (plan) => plan.status === "planned" && plan.date <= day,
-                  )
-                  .reduce((total, plan) => total + plan.batches, 0),
-                "Batches due",
-                "Includes overdue production",
-                { day },
-              ],
-              [
-                "Waste & expiry",
-                alerts.length,
-                "Stock alerts",
-                "Low stock and expiry",
-              ],
-              [
-                "Receivables",
-                money(receivableDue),
-                "Payment due",
-                `${receivables.length} unpaid direct sale${receivables.length === 1 ? "" : "s"}`,
-              ],
-            ].map(([target, value, label, hint, context]) => (
-              <button key={target} onClick={() => navigate(target, context)}>
-                <span>{label}</span>
-                <strong>{value}</strong>
-                <small>{hint}</small>
-                <ArrowUpRight size={17} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {config.showSummary && (
-        <div className="stats">
-          {[
-            [
-              "Total revenue",
-              summary.revenue,
-              "Excludes separately recorded sales tax",
-            ],
-            [
-              "Cost of goods",
-              summary.costs,
-              "Production including labor and overhead",
-            ],
-            [
-              "Operating expenses",
-              summary.overhead,
-              "Day-to-day business costs",
-            ],
-            ["Net profit", summary.profit, "Revenue minus costs and expenses"],
-          ].map(([title, value, hint], index) => (
-            <div className={`stat ${index === 3 ? "green" : ""}`} key={title}>
-              <div>{title}</div>
-              <strong>{money(value)}</strong>
-              <small>{hint}</small>
+      {(showFinancials || config.showToday) && (
+        <div
+          className={`dashboard-summary${showFinancials && config.showToday ? " with-queue" : ""}`}
+        >
+          {showFinancials && (
+            <div className="dashboard-finances">
+              {config.showSummary && (
+                <div className="stats">
+                  {financials.map(([title, value, hint, Icon], index) => (
+                    <div
+                      className={`stat${index === 3 ? " green" : ""}`}
+                      key={title}
+                    >
+                      <div className="stat-heading">
+                        <span>{title}</span>
+                        <Icon size={17} aria-hidden="true" />
+                      </div>
+                      <strong className={value < 0 ? "negative" : undefined}>
+                        {money(value)}
+                      </strong>
+                      <small>{hint}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {config.showMetrics && (
+                <div className="metric-strip">
+                  {[
+                    ["Sales recorded", summary.orders],
+                    ["Portions sold", summary.portions],
+                    [
+                      "Average sale",
+                      summary.orders
+                        ? money(summary.revenue / summary.orders)
+                        : "—",
+                    ],
+                    [
+                      "Net margin",
+                      summary.revenue
+                        ? `${((summary.profit / summary.revenue) * 100).toFixed(1)}%`
+                        : "—",
+                    ],
+                    [
+                      "Revenue vs. prior month",
+                      previous.revenue
+                        ? `${(((summary.revenue - previous.revenue) / previous.revenue) * 100).toFixed(1)}%`
+                        : "No prior sales",
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <span>{label}</span>
+                      <strong>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
-        </div>
-      )}
-      {config.showMetrics && (
-        <div className="metric-strip">
-          {[
-            ["Sales recorded", summary.orders],
-            ["Portions sold", summary.portions],
-            [
-              "Average sale",
-              summary.orders ? money(summary.revenue / summary.orders) : "—",
-            ],
-            [
-              "Net margin",
-              summary.revenue
-                ? `${((summary.profit / summary.revenue) * 100).toFixed(1)}%`
-                : "—",
-            ],
-            [
-              "Revenue vs. prior month",
-              previous.revenue
-                ? `${(((summary.revenue - previous.revenue) / previous.revenue) * 100).toFixed(1)}%`
-                : "No prior sales",
-            ],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          ))}
+          )}
+          {config.showToday && (
+            <section
+              className="panel today-board"
+              aria-labelledby="overview-today-title"
+            >
+              <div className="today-heading">
+                <h2 id="overview-today-title">Today’s work</h2>
+                <time dateTime={day}>{todayLabel}</time>
+              </div>
+              <div className="today-grid">
+                {todayRows.map(
+                  ({ page, title, value, detail, icon: Icon, context }) => (
+                    <button key={page} onClick={() => navigate(page, context)}>
+                      <span className="today-icon">
+                        <Icon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="today-copy">
+                        <span>{title}</span>
+                        {detail && <small>{detail}</small>}
+                      </span>
+                      <strong>{value}</strong>
+                      <ArrowUpRight
+                        className="today-arrow"
+                        size={15}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ),
+                )}
+              </div>
+            </section>
+          )}
         </div>
       )}
       <div className="custom-dashboard-grid">
@@ -612,13 +606,12 @@ export default function Dashboard({ data, month, save, navigate }) {
 function PanelHeading({ title, text, badge }) {
   const key = `bakery-ledger-dashboard-collapse-${title.toLocaleLowerCase().replaceAll(" ", "-")}`;
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem(key) === "true",
+    () => readOptionalStorage(localStorage, key) === "true",
   );
-  const toggle = () =>
-    setCollapsed((value) => {
-      localStorage.setItem(key, String(!value));
-      return !value;
-    });
+  const toggle = () => {
+    writeOptionalStorage(localStorage, key, String(!collapsed));
+    setCollapsed(!collapsed);
+  };
   return (
     <div className="panel-heading" data-collapsed={collapsed}>
       <div>
@@ -630,6 +623,7 @@ function PanelHeading({ title, text, badge }) {
         className="icon-button collapse-card"
         onClick={toggle}
         aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+        aria-expanded={!collapsed}
       >
         <ChevronDown size={17} />
       </button>

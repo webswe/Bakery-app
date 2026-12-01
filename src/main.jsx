@@ -80,8 +80,12 @@ import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
   BookOpen,
-  Package,
-  ShoppingBasket,
+  Boxes,
+  CircleHelp,
+  HardDrive,
+  Lock,
+  ReceiptText,
+  Wheat,
   Plus,
   ArrowUpRight,
   Download,
@@ -104,6 +108,7 @@ import LockScreen from "./WorkspaceLockScreen.jsx";
 import "./style.css";
 import "./StabilityPolish.css";
 import "./TypographySystem.css";
+import "./ProductInterface.css";
 const OwnerToolkitWorkspace = lazy(() => import("./OwnerToolkitWorkspace.jsx"));
 const BakeryOperationsWorkspace = lazy(
   () => import("./BakeryOperationsWorkspace.jsx"),
@@ -115,6 +120,14 @@ const HomeBakeryToolsWorkspace = lazy(
   () => import("./HomeBakeryToolsWorkspace.jsx"),
 );
 const UserGuideWorkspace = lazy(() => import("./UserGuideWorkspace.jsx"));
+const workspaceIcons = {
+  Overview: LayoutDashboard,
+  Sales: ReceiptText,
+  Kitchen: ChefHat,
+  Stock: Boxes,
+  Reports: TrendingUp,
+  Settings,
+};
 const uid = () => crypto.randomUUID();
 const tutorialKey = "bakery-ledger-tutorial-v1";
 const sidebarCollapsedKey = "bakery-ledger-sidebar-collapsed-v1";
@@ -353,7 +366,6 @@ function App() {
   const appearance = resolveAppearance(data.settings?.appearance);
   const dashboardConfig = normalizeDashboardConfig(data.settings?.dashboard);
   const bakeryName = data.businessProfile?.name || "My bakery";
-  const bakeryInitial = bakeryName.trim().charAt(0).toUpperCase() || "B";
   useEffect(() => {
     document.documentElement.style.setProperty(
       "--app-accent",
@@ -631,8 +643,6 @@ function App() {
       if (previous?.isConnected) previous.focus();
     };
   }, [modal]);
-  const sales = data.sales.filter((s) => inReportMonth(s, month)),
-    expenses = data.expenses.filter((s) => inReportMonth(s, month));
   const monthActivity = useMemo(
     () =>
       [
@@ -781,22 +791,23 @@ function App() {
       >
         Skip to workspace content
       </a>
-      <aside>
+      <aside aria-label="Bakery Ledger">
         <div className="sidebar-brand-row">
           <a
             className="brand"
+            aria-label="Bakery Ledger overview"
             href="#page=Overview"
-            onClick={(e) => {
-              e.preventDefault();
+            onClick={(event) => {
+              event.preventDefault();
               navigate("Overview");
             }}
           >
-            <span className="brand-icon">
-              <ChefHat />
+            <span className="brand-icon" aria-hidden="true">
+              <Wheat size={20} />
             </span>
-            <span>
-              {bakeryName}
-              <small>A little clarity. A lot of growth.</small>
+            <span className="brand-wordmark">
+              <strong>Bakery Ledger</strong>
+              <small title={bakeryName}>{bakeryName}</small>
             </span>
           </a>
           <button
@@ -816,62 +827,48 @@ function App() {
             )}
           </button>
         </div>
-        <div className="sidebar-summary" aria-live="polite">
-          <span className="status-dot" />
-          <span>Working in</span>
-          <b>{section.name}</b>
-        </div>
-        <div className="nav-label">MAIN MENU</div>
-        <nav aria-label="Main workspace">
-          {sections.map((group, index) => {
+        <nav className="main-workspace-nav" aria-label="Main workspace">
+          {sections.map((group) => {
             const [landingPage] = workspaceMenu(group).primary;
-            const Icon = [
-              LayoutDashboard,
-              BookOpen,
-              ChefHat,
-              ShoppingBasket,
-              TrendingUp,
-              Settings,
-            ][index];
+            const Icon = workspaceIcons[group.name];
+            const active = section.name === group.name;
             return (
               <button
                 key={group.name}
-                className={section.name === group.name ? "active" : ""}
-                aria-current={section.name === group.name ? "true" : undefined}
+                className={active ? "active" : ""}
+                aria-current={active ? "true" : undefined}
                 title={group.name}
                 onClick={() => navigate(landingPage)}
               >
-                <Icon size={19} />
-                {group.name}
+                <Icon size={18} aria-hidden="true" />
+                <span>{group.name}</span>
               </button>
             );
           })}
         </nav>
         <div className="sidebar-footer">
-          {appearance.showTips && (
-            <p className="sidebar-tip">Quote · Produce · Fulfill</p>
-          )}
-          <span className="sidebar-saved">
-            <span className="status-dot" /> Saved on this device
-          </span>
           <div className="sidebar-utilities">
             <button className="text-button" onClick={() => navigate("Backups")}>
+              <HardDrive size={16} aria-hidden="true" />
               Backups
             </button>
             <button
               className="text-button"
               onClick={() => setShowTutorial(true)}
             >
+              <CircleHelp size={16} aria-hidden="true" />
               Tutorial
             </button>
             <button
               className="text-button"
               onClick={() => navigate("User guide")}
             >
+              <BookOpen size={16} aria-hidden="true" />
               Guide
             </button>
             {lockConfig && (
               <button className="text-button" onClick={() => setLocked(true)}>
+                <Lock size={16} aria-hidden="true" />
                 Lock
               </button>
             )}
@@ -879,20 +876,15 @@ function App() {
         </div>
       </aside>
       <main>
-        <header>
-          <span>
-            Workspace <span className="slash">/</span> <b>{section.name}</b>
-          </span>
+        <header className="app-toolbar">
+          <QuickSearch
+            ref={quickNav}
+            data={data}
+            navigate={navigate}
+            openAction={open}
+            recentPages={recentPages}
+          />
           <div className="header-tools">
-            <QuickSearch
-              ref={quickNav}
-              data={data}
-              navigate={navigate}
-              openAction={open}
-              recentPages={recentPages}
-            />
-            <QuickActionMenu open={open} navigate={navigate} />
-            <NotificationCenter data={data} navigate={navigate} />
             <UpdateStatusBadge />
             <span
               className="save-indicator"
@@ -905,7 +897,8 @@ function App() {
               <span className="status-dot" />
               {savedAt ? "Saved just now" : "Saved locally"}
             </span>
-            <span className="header-avatar">{bakeryInitial}</span>
+            <QuickActionMenu open={open} navigate={navigate} />
+            <NotificationCenter data={data} navigate={navigate} />
           </div>
         </header>
         <div className="content">
@@ -956,16 +949,18 @@ function App() {
               className="workspace-tabs"
               aria-label={section.name + " pages"}
             >
-              {sectionTabs.map((name) => (
-                <button
-                  key={name}
-                  aria-current={page === name ? "page" : undefined}
-                  className={page === name ? "active" : ""}
-                  onClick={() => navigate(name)}
-                >
-                  {pages[name].label}
-                </button>
-              ))}
+              <div className="workspace-tab-list">
+                {sectionTabs.map((name) => (
+                  <button
+                    key={name}
+                    aria-current={page === name ? "page" : undefined}
+                    className={page === name ? "active" : ""}
+                    onClick={() => navigate(name)}
+                  >
+                    {pages[name].label}
+                  </button>
+                ))}
+              </div>
               {!!toolGroups.length && (
                 <select
                   className={activeTool ? "active" : ""}
@@ -974,7 +969,7 @@ function App() {
                   onChange={(event) => navigate(event.target.value)}
                 >
                   <option value="" disabled>
-                    More {section.name.toLowerCase()} tools…
+                    More tools
                   </option>
                   {toolGroups.map(([label, names]) => (
                     <optgroup key={label} label={label}>
@@ -991,7 +986,7 @@ function App() {
           )}
           <PinnedShortcuts
             pinned={pinnedPages}
-            recent={recentPages}
+            recent={recentPages.filter((name) => name !== page)}
             navigate={navigate}
             onUnpin={togglePinnedPage}
           />
@@ -1216,20 +1211,10 @@ function App() {
             <Operations data={data} save={save} open={open} tab={page} />
           ) : page === "Overview" ? (
             <>
-              <div className="section-top">
-                <h2>
-                  Business overview <span className="pill">MONTHLY</span>
-                </h2>
-                <input
-                  aria-label="Reporting month"
-                  type="month"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                />
-              </div>
               <Dashboard
                 data={data}
                 month={month}
+                onMonthChange={setMonth}
                 save={save}
                 navigate={navigate}
               />
@@ -1237,8 +1222,7 @@ function App() {
                 <section className="panel transactions">
                   <div className="panel-heading">
                     <div>
-                      <h2>The latest in your bakery</h2>
-                      <p>Your sales and expenses, all in one place.</p>
+                      <h2>Recent activity</h2>
                     </div>
                     <button
                       className="secondary"
@@ -1248,86 +1232,94 @@ function App() {
                       Add expense
                     </button>
                   </div>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>DESCRIPTION</th>
-                        <th>DATE</th>
-                        <th>TYPE</th>
-                        <th>AMOUNT</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monthActivity.slice(0, visibleActivity).map((s) => (
-                        <tr key={s.id}>
-                          <td>
-                            <b>{s.name}</b>
-                            {s.quantity && (
-                              <small>
-                                {s.quantity} sold
-                                {s.orderType ? ` · ${s.orderType}` : ""}
-                                {["unpaid", "partial"].includes(s.paymentStatus)
-                                  ? " · Payment due"
-                                  : ""}
-                              </small>
-                            )}
-                            {s.net != null && (
-                              <small>
-                                Before tax {money(s.net)} · Sales tax{" "}
-                                {money(s.tax || 0)}
-                              </small>
-                            )}
-                          </td>
-                          <td>{s.date}</td>
-                          <td>
-                            <span
-                              className={
-                                "tag " + (s.type === "Sale" ? "sage" : "")
-                              }
-                            >
-                              {s.type}
-                            </span>
-                          </td>
-                          <td>{money(s.total ?? s.amount)}</td>
-                          <td>
-                            {s.type === "Sale" &&
-                              ["unpaid", "partial"].includes(
-                                s.paymentStatus,
-                              ) && (
-                                <button
-                                  className="secondary"
-                                  onClick={() => navigate("Receivables")}
+                  {!!monthActivity.length && (
+                    <div className="table-scroll activity-table">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Description</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th className="num">Amount</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {monthActivity.slice(0, visibleActivity).map((s) => (
+                            <tr key={s.id}>
+                              <td>
+                                <b>{s.name}</b>
+                                {s.quantity && (
+                                  <small>
+                                    {s.quantity} sold
+                                    {s.orderType ? ` · ${s.orderType}` : ""}
+                                    {["unpaid", "partial"].includes(
+                                      s.paymentStatus,
+                                    )
+                                      ? " · Payment due"
+                                      : ""}
+                                  </small>
+                                )}
+                                {s.net != null && (
+                                  <small>
+                                    Before tax {money(s.net)} · Sales tax{" "}
+                                    {money(s.tax || 0)}
+                                  </small>
+                                )}
+                              </td>
+                              <td>{s.date}</td>
+                              <td>
+                                <span
+                                  className={
+                                    "tag " + (s.type === "Sale" ? "sage" : "")
+                                  }
                                 >
-                                  Collect
+                                  {s.type}
+                                </span>
+                              </td>
+                              <td className="num">
+                                {money(s.total ?? s.amount)}
+                              </td>
+                              <td>
+                                {s.type === "Sale" &&
+                                  ["unpaid", "partial"].includes(
+                                    s.paymentStatus,
+                                  ) && (
+                                    <button
+                                      className="secondary"
+                                      onClick={() => navigate("Receivables")}
+                                    >
+                                      Collect
+                                    </button>
+                                  )}
+                                {s.type === "Expense" && (
+                                  <button
+                                    className="secondary"
+                                    onClick={() => open("expense", s)}
+                                  >
+                                    Edit
+                                  </button>
+                                )}
+                                <button
+                                  aria-label="Delete transaction"
+                                  disabled={!!(s.orderId || s.wasteId)}
+                                  title={
+                                    s.orderId || s.wasteId
+                                      ? "Linked order and waste records are retained for stock consistency"
+                                      : "Delete transaction"
+                                  }
+                                  className="icon-button"
+                                  onClick={() => deleteActivity(s)}
+                                >
+                                  <Trash2 size={15} />
                                 </button>
-                              )}
-                            {s.type === "Expense" && (
-                              <button
-                                className="secondary"
-                                onClick={() => open("expense", s)}
-                              >
-                                Edit
-                              </button>
-                            )}
-                            <button
-                              aria-label="Delete transaction"
-                              disabled={!!(s.orderId || s.wasteId)}
-                              title={
-                                s.orderId || s.wasteId
-                                  ? "Linked order and waste records are retained for stock consistency"
-                                  : "Delete transaction"
-                              }
-                              className="icon-button"
-                              onClick={() => deleteActivity(s)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   {monthActivity.length > visibleActivity && (
                     <div className="activity-load-more">
                       <button
@@ -1343,21 +1335,14 @@ function App() {
                       </small>
                     </div>
                   )}
-                  {!sales.length && !expenses.length && (
+                  {!monthActivity.length && (
                     <div className="empty">
-                      <span>✧</span>
-                      <h3>A fresh page for your business</h3>
-                      <p>
-                        Record your first sale or expense to see your month take
-                        shape.
-                      </p>
+                      <h3>No sales or expenses this month</h3>
+                      <p>Record a sale or add an expense to track it here.</p>
                     </div>
                   )}
                 </section>
               )}
-              <div className="footer-note">
-                A pinch of planning. A whole lot of possibility.
-              </div>
             </>
           ) : (
             <CatalogWorkspace
@@ -1422,7 +1407,9 @@ function App() {
                   : modal.type === "item"
                     ? "Ingredient & packaging details"
                     : modal.type === "recipe"
-                      ? "Recipe studio"
+                      ? modal.value?.id
+                        ? "Edit recipe"
+                        : "New recipe"
                       : modal.type === "sale"
                         ? "Record a sale"
                         : modal.value?.id
@@ -1446,100 +1433,105 @@ function App() {
                   saveModalDraft(event.currentTarget);
               }}
             >
-              {modalDraftSaved === false && (
-                <p className="hint" role="status">
-                  Draft autosave is unavailable. Save this form before closing
-                  to keep your changes.
-                </p>
-              )}
-              {modal.restoredDraft && modalDraftSaved !== false && (
-                <p className="draft-status">Recovered your autosaved draft.</p>
-              )}
-              {modal.type === "tax" ? (
-                <>
-                  <p className="hint">
-                    Saved defaults for new purchases. Existing items and sales
-                    retain their rates; edit an item to change its purchase tax.
+              <div className="modal-fields">
+                {modalDraftSaved === false && (
+                  <p className="hint" role="status">
+                    Draft autosave is unavailable. Save this form before closing
+                    to keep your changes.
                   </p>
-                  <h3>Purchase-tax defaults</h3>
-                  <label>
-                    Food purchase tax (%)
-                    <input
-                      name="food"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      defaultValue={data.taxRates.food}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Other purchase tax (%)
-                    <input
-                      name="other"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      defaultValue={data.taxRates.other}
-                      required
-                    />
-                  </label>
-                  <label className="tax-apply-check">
-                    <input name="applyPurchaseRates" type="checkbox" />
-                    <span>
-                      Update the saved rate on existing inventory items
-                      <small>
-                        Each item keeps its current Added, Included, or Exempt
-                        treatment. Exempt items remain exempt.
-                      </small>
-                    </span>
-                  </label>
-                  <div className="conversion-box">
-                    <h3>Customer sales tax</h3>
-                    <p>
-                      Separate from tax paid on ingredients. Used for new quotes
-                      and direct sales. Recipe selling prices are treated as
-                      before-tax prices for new direct sales.
+                )}
+                {modal.restoredDraft && modalDraftSaved !== false && (
+                  <p className="draft-status">
+                    Recovered your autosaved draft.
+                  </p>
+                )}
+                {modal.type === "tax" ? (
+                  <>
+                    <p className="hint">
+                      Saved defaults for new purchases. Existing items and sales
+                      retain their rates; edit an item to change its purchase
+                      tax.
                     </p>
+                    <h3>Purchase-tax defaults</h3>
                     <label>
-                      Default customer sales tax (%)
+                      Food purchase tax (%)
                       <input
-                        name="salesTaxRate"
+                        name="food"
                         type="number"
                         min="0"
                         max="100"
                         step="any"
-                        defaultValue={data.salesTaxRate}
+                        defaultValue={data.taxRates.food}
                         required
                       />
                     </label>
-                    <p className="hint">
-                      This does not change saved quotes, accepted orders,
-                      historical sales or finished-stock costs.
-                    </p>
-                  </div>
-                </>
-              ) : modal.type === "item" ? (
-                <ItemFields item={modal.value} taxRates={data.taxRates} />
-              ) : modal.type === "recipe" ? (
-                <RecipeFields
-                  recipe={modal.value}
-                  items={data.items}
-                  data={data}
-                  save={save}
-                  onCreateIngredient={createRecipeIngredient}
-                  onStructureChange={(lines) =>
-                    saveModalDraft(modalForm.current, lines)
-                  }
-                />
-              ) : modal.type === "sale" ? (
-                <SaleFields data={data} />
-              ) : (
-                <ExpenseFields expense={modal.value} />
-              )}
-              {error && <div className="error">{error}</div>}
+                    <label>
+                      Other purchase tax (%)
+                      <input
+                        name="other"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        defaultValue={data.taxRates.other}
+                        required
+                      />
+                    </label>
+                    <label className="tax-apply-check">
+                      <input name="applyPurchaseRates" type="checkbox" />
+                      <span>
+                        Update the saved rate on existing inventory items
+                        <small>
+                          Each item keeps its current Added, Included, or Exempt
+                          treatment. Exempt items remain exempt.
+                        </small>
+                      </span>
+                    </label>
+                    <div className="conversion-box">
+                      <h3>Customer sales tax</h3>
+                      <p>
+                        Separate from tax paid on ingredients. Used for new
+                        quotes and direct sales. Recipe selling prices are
+                        treated as before-tax prices for new direct sales.
+                      </p>
+                      <label>
+                        Default customer sales tax (%)
+                        <input
+                          name="salesTaxRate"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="any"
+                          defaultValue={data.salesTaxRate}
+                          required
+                        />
+                      </label>
+                      <p className="hint">
+                        This does not change saved quotes, accepted orders,
+                        historical sales or finished-stock costs.
+                      </p>
+                    </div>
+                  </>
+                ) : modal.type === "item" ? (
+                  <ItemFields item={modal.value} taxRates={data.taxRates} />
+                ) : modal.type === "recipe" ? (
+                  <RecipeFields
+                    recipe={modal.value}
+                    items={data.items}
+                    data={data}
+                    save={save}
+                    onCreateIngredient={createRecipeIngredient}
+                    onStructureChange={(lines) =>
+                      saveModalDraft(modalForm.current, lines)
+                    }
+                  />
+                ) : modal.type === "sale" ? (
+                  <SaleFields data={data} />
+                ) : (
+                  <ExpenseFields expense={modal.value} />
+                )}
+                {error && <div className="error">{error}</div>}
+              </div>
               <div className="modal-actions">
                 {modal.type === "item" && modal.value?.id && (
                   <button

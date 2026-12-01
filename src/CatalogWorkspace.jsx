@@ -82,10 +82,11 @@ function CatalogWorkspace({
   };
   return (
     <>
-      <div className="section-top">
-        <h2>
-          {page} <span className="pill">{rows.length} ITEMS</span>
-        </h2>
+      <div className="section-top catalog-toolbar">
+        <p className="catalog-count" role="status">
+          {rows.length} {page === "Recipes" ? "recipe" : "item"}
+          {rows.length === 1 ? "" : "s"}
+        </p>
         <div className="catalog-tools">
           <select
             aria-label={`Sort ${page}`}
@@ -100,7 +101,7 @@ function CatalogWorkspace({
             <Search size={16} />
             <input
               aria-label={`Search ${page}`}
-              placeholder="Search your collection"
+              placeholder={`Search ${page.toLocaleLowerCase()}…`}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -209,8 +210,8 @@ const RecipeResults = memo(function RecipeResults({
               />
               <span className="sr-only">Select {recipe.name}</span>
             </label>
-            <div className="recipe-symbol">
-              <ChefHat size={40} />
+            <div className="recipe-category">
+              <ChefHat size={16} aria-hidden="true" />
               <span>{recipe.category}</span>
             </div>
             <div className="recipe-card-title">

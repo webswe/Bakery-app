@@ -34,11 +34,12 @@ export function QuickActionMenu({ open, navigate }) {
     <div className="utility-menu" ref={root}>
       <button
         className="header-action"
+        aria-label="Quick add"
         onClick={() => setShow((value) => !value)}
         aria-expanded={show}
       >
         <Plus size={16} />
-        Quick add
+        <span>Quick add</span>
         <ChevronDown size={13} />
       </button>
       {show && (
@@ -148,8 +149,12 @@ export function PinnedShortcuts({ pinned, recent, navigate, onUnpin }) {
   if (!rows.length && !recent.length) return null;
   return (
     <div className="shortcut-strip">
-      <Star size={14} />
-      <span>Pinned</span>
+      {!!rows.length && (
+        <>
+          <Star size={14} aria-hidden="true" />
+          <span>Pinned</span>
+        </>
+      )}
       {rows.map((page) => (
         <span className="shortcut-chip" key={page}>
           <button onClick={() => navigate(page)}>{pages[page].label}</button>
@@ -161,7 +166,6 @@ export function PinnedShortcuts({ pinned, recent, navigate, onUnpin }) {
           </button>
         </span>
       ))}
-      {!rows.length && <small>Pin a page for one-click access.</small>}
       <span className="recent-label">
         <Clock3 size={13} />
         Recent

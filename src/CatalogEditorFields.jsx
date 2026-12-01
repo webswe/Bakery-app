@@ -641,25 +641,16 @@ export function RecipeFields({
 
   return (
     <>
-      <div className="recipe-editor-intro">
-        <div>
-          <span className="eyebrow">
-            {r.id ? "EDITING SAVED RECIPE" : "NEW RECIPE"}
-          </span>
-          <h3>{r.name || "Build a complete batch"}</h3>
-        </div>
-        <span className="pill">{lines.length} RECIPE ITEMS</span>
-      </div>
-      <label>
-        Recipe name
-        <input
-          name="name"
-          defaultValue={r.name}
-          required
-          placeholder="e.g. Tres leches cups"
-        />
-      </label>
-      <div className="form-row">
+      <div className="recipe-identity">
+        <label>
+          Recipe name
+          <input
+            name="name"
+            defaultValue={r.name}
+            required
+            placeholder="e.g. Tres leches cups"
+          />
+        </label>
         <label>
           Category
           <input
@@ -681,6 +672,183 @@ export function RecipeFields({
           />
         </label>
       </div>
+      <section
+        className="recipe-materials"
+        aria-labelledby="recipe-materials-title"
+      >
+        <div className="recipe-materials-heading">
+          <h3 id="recipe-materials-title">Ingredients &amp; packaging</h3>
+          {!!lines.length && (
+            <span>
+              {lines.length} {lines.length === 1 ? "line" : "lines"}
+            </span>
+          )}
+        </div>
+        <p className="hint">
+          Enter amounts for the whole batch. Fractions such as 1/2 and 1 1/2
+          work alongside decimals.
+        </p>
+        <div className="recipe-preset-tools">
+          {[
+            ...(data.recipeComponents || []).map((preset) => ({
+              ...preset,
+              kind: "component",
+            })),
+            ...(data.packagingPresets || []).map((preset) => ({
+              ...preset,
+              kind: "packaging",
+            })),
+          ].map((preset) => (
+            <button
+              type="button"
+              className="preset-chip"
+              key={preset.id}
+              onClick={() =>
+                changeStructure([
+                  ...lines,
+                  ...preset.lines.map((line) => ({ ...line, key: uid() })),
+                ])
+              }
+            >
+              + {preset.name}{" "}
+              <small>
+                {preset.kind === "component" ? "sub-recipe" : "packaging"}
+              </small>
+            </button>
+          ))}
+        </div>
+        {rows.map(({ line, item, details, error, hint }, index) => {
+          const update = (patch) =>
+            setLines(
+              lines.map((entry, n) =>
+                n === index ? { ...entry, ...patch } : entry,
+              ),
+            );
+          return (
+            <div className="recipe-line" data-line key={line.key}>
+              <select
+                name="itemId"
+                aria-label="Recipe ingredient or packaging"
+                value={line.itemId}
+                required
+                autoFocus={line.key === newLineKey && !line.itemId}
+                onChange={(event) => {
+                  const selected = itemsById.get(event.target.value);
+                  if (selected) changeLineItem(line, selected);
+                }}
+              >
+                {!item && (
+                  <option value={line.itemId} disabled>
+                    {line.itemId
+                      ? "Item no longer in the catalog"
+                      : "Choose an item"}
+                  </option>
+                )}
+                {items.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}{" "}
+                    {entry.type === "packaging" ? "(packaging)" : ""}
+                  </option>
+                ))}
+              </select>
+              <div className="line-amount">
+                <input
+                  aria-label="Recipe quantity"
+                  name="quantity"
+                  type="text"
+                  inputMode="decimal"
+                  value={line.amount}
+                  onChange={(event) => update({ amount: event.target.value })}
+                  placeholder="e.g. 1/2"
+                  required
+                  autoFocus={line.key === newLineKey && Boolean(line.itemId)}
+                />
+                <RecipeUnitSelect
+                  item={item}
+                  value={line.unit}
+                  onChange={(event) => update({ unit: event.target.value })}
+                />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Remove recipe item"
+                  onClick={() =>
+                    changeStructure(lines.filter((_, n) => n !== index))
+                  }
+                >
+                  <Trash2 size={17} />
+                </button>
+              </div>
+              <small className={error ? "error" : "hint"}>
+                {details
+                  ? `${money(details.cost)} used (${Number(details.needed.toFixed(3))} ${details.unit === "cookie" && details.needed !== 1 ? "cookies" : details.unit}) · ${details.packs} package(s) to buy (${money(details.purchase)})`
+                  : error || hint}
+              </small>
+            </div>
+          );
+        })}
+        <RecipeIngredientEntry
+          items={items}
+          foodTax={data.taxRates.food}
+          createIngredient={onCreateIngredient}
+          onAdd={addItem}
+        />
+        {!!lines.length && (
+          <div className="preset-save-actions">
+            <span>Reuse these lines in other recipes:</span>
+            <button
+              type="button"
+              className="text-button"
+              disabled={!measurementsReady || !presetLines.component.length}
+              onClick={() =>
+                savePreset(
+                  "component",
+                  "Name this sub-recipe (for example, Vanilla buttercream)",
+                )
+              }
+            >
+              Save ingredients as sub-recipe
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              disabled={!measurementsReady || !presetLines.packaging.length}
+              onClick={() =>
+                savePreset(
+                  "packaging",
+                  "Name this packaging preset (for example, Market box kit)",
+                )
+              }
+            >
+              Save packaging preset
+            </button>
+          </div>
+        )}
+        {costsReady ? (
+          <div className="cost-summary">
+            <span>
+              Ingredients <b>{money(ingredientTotal)}</b>
+            </span>
+            <span>
+              Packaging <b>{money(packagingTotal)}</b>
+            </span>
+            <span>
+              Materials total <b>{money(materialsTotal)}</b>
+            </span>
+            <span>
+              Per portion{" "}
+              <b>{yieldN > 0 ? money(materialsTotal / yieldN) : "—"}</b>
+            </span>
+          </div>
+        ) : (
+          !!lines.length && (
+            <p className="hint" role="status">
+              Complete the recipe quantities, unit conversions, and purchase
+              prices to see the batch material cost.
+            </p>
+          )
+        )}
+      </section>
       <div className="conversion-box recipe-selling-box">
         <h3>Selling format</h3>
         <p>
@@ -750,9 +918,8 @@ export function RecipeFields({
           <b>{money((Number(salePrice) || 0) / Math.max(1, saleQuantity))}</b>
         </div>
         <p className="hint">
-          Ingredient and packaging lines below are batch quantities. Their
-          costs, plus labor, utilities and overhead, are divided across the
-          batch yield automatically.
+          Batch costs include ingredients, packaging, labor, utilities and
+          overhead. The yield sets the cost per portion.
         </p>
       </div>
       <label>
@@ -888,172 +1055,6 @@ export function RecipeFields({
           </label>
         </div>
       </div>
-      <h3>Ingredients & packaging</h3>
-      <p className="hint">
-        Enter quantities for the whole batch, including boxes, utensils, and
-        napkins. Decimals and fractions such as 0.5, 1/2, 1 1/2, and ½ are
-        accepted. Cost reflects the amount used; packages show what you need to
-        buy. Unit choices depend on the item's saved conversions.
-      </p>
-      <div className="recipe-preset-tools">
-        {[
-          ...(data.recipeComponents || []).map((preset) => ({
-            ...preset,
-            kind: "component",
-          })),
-          ...(data.packagingPresets || []).map((preset) => ({
-            ...preset,
-            kind: "packaging",
-          })),
-        ].map((preset) => (
-          <button
-            type="button"
-            className="preset-chip"
-            key={preset.id}
-            onClick={() =>
-              changeStructure([
-                ...lines,
-                ...preset.lines.map((line) => ({ ...line, key: uid() })),
-              ])
-            }
-          >
-            + {preset.name}{" "}
-            <small>
-              {preset.kind === "component" ? "sub-recipe" : "packaging"}
-            </small>
-          </button>
-        ))}
-      </div>
-      {rows.map(({ line, item, details, error, hint }, index) => {
-        const update = (patch) =>
-          setLines(
-            lines.map((entry, n) =>
-              n === index ? { ...entry, ...patch } : entry,
-            ),
-          );
-        return (
-          <div className="recipe-line" data-line key={line.key}>
-            <select
-              name="itemId"
-              aria-label="Recipe ingredient or packaging"
-              value={line.itemId}
-              required
-              autoFocus={line.key === newLineKey && !line.itemId}
-              onChange={(event) => {
-                const selected = itemsById.get(event.target.value);
-                if (selected) changeLineItem(line, selected);
-              }}
-            >
-              {!item && (
-                <option value={line.itemId} disabled>
-                  {line.itemId
-                    ? "Item no longer in the catalog"
-                    : "Choose an item"}
-                </option>
-              )}
-              {items.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name} {entry.type === "packaging" ? "(packaging)" : ""}
-                </option>
-              ))}
-            </select>
-            <div className="line-amount">
-              <input
-                aria-label="Recipe quantity"
-                name="quantity"
-                type="text"
-                inputMode="decimal"
-                value={line.amount}
-                onChange={(event) => update({ amount: event.target.value })}
-                placeholder="e.g. 1/2"
-                required
-                autoFocus={line.key === newLineKey && Boolean(line.itemId)}
-              />
-              <RecipeUnitSelect
-                item={item}
-                value={line.unit}
-                onChange={(event) => update({ unit: event.target.value })}
-              />
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Remove recipe item"
-                onClick={() =>
-                  changeStructure(lines.filter((_, n) => n !== index))
-                }
-              >
-                <Trash2 size={17} />
-              </button>
-            </div>
-            <small className={error ? "error" : "hint"}>
-              {details
-                ? `${money(details.cost)} used (${Number(details.needed.toFixed(3))} ${details.unit === "cookie" && details.needed !== 1 ? "cookies" : details.unit}) · ${details.packs} package(s) to buy (${money(details.purchase)})`
-                : error || hint}
-            </small>
-          </div>
-        );
-      })}
-      <RecipeIngredientEntry
-        items={items}
-        foodTax={data.taxRates.food}
-        createIngredient={onCreateIngredient}
-        onAdd={addItem}
-      />
-      {!!lines.length && (
-        <div className="preset-save-actions">
-          <span>Reuse these lines in other recipes:</span>
-          <button
-            type="button"
-            className="text-button"
-            disabled={!measurementsReady || !presetLines.component.length}
-            onClick={() =>
-              savePreset(
-                "component",
-                "Name this sub-recipe (for example, Vanilla buttercream)",
-              )
-            }
-          >
-            Save ingredients as sub-recipe
-          </button>
-          <button
-            type="button"
-            className="text-button"
-            disabled={!measurementsReady || !presetLines.packaging.length}
-            onClick={() =>
-              savePreset(
-                "packaging",
-                "Name this packaging preset (for example, Market box kit)",
-              )
-            }
-          >
-            Save packaging preset
-          </button>
-        </div>
-      )}
-      {costsReady ? (
-        <div className="cost-summary">
-          <span>
-            Ingredients <b>{money(ingredientTotal)}</b>
-          </span>
-          <span>
-            Packaging <b>{money(packagingTotal)}</b>
-          </span>
-          <span>
-            Materials total <b>{money(materialsTotal)}</b>
-          </span>
-          <span>
-            Per portion{" "}
-            <b>{yieldN > 0 ? money(materialsTotal / yieldN) : "—"}</b>
-          </span>
-        </div>
-      ) : (
-        !!lines.length && (
-          <p className="hint" role="status">
-            Complete the recipe quantities, unit conversions, and purchase
-            prices to see the batch material cost.
-          </p>
-        )
-      )}
     </>
   );
 }
