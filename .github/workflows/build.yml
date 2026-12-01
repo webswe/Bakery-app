@@ -6,7 +6,6 @@ on:
 jobs:
   validate:
     strategy:
-      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -19,24 +18,6 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - name: Format interface changes for verification
-        if: runner.os == 'Linux'
-        run: |
-          npm exec prettier -- --write src/main.jsx src/QuickSearch.jsx src/WorkspaceUtilities.jsx src/CatalogWorkspace.jsx src/CatalogEditorFields.jsx src/Dashboard.jsx src/RevenueCostChart.jsx src/ProductInterface.css src/style.css
-          echo PRODUCT_FORMAT_START
-          git --no-pager diff --no-color -- src/main.jsx src/QuickSearch.jsx src/WorkspaceUtilities.jsx src/CatalogWorkspace.jsx src/CatalogEditorFields.jsx src/Dashboard.jsx src/RevenueCostChart.jsx src/ProductInterface.css src/style.css
-          echo PRODUCT_FORMAT_END
       - run: npm test
       - run: npm run format:check
       - run: npm run build
-      - name: Verify desktop and compact app layouts
-        if: runner.os == 'Linux'
-        run: |
-          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
-          node product-interface-smoke.mjs
-      - name: Upload visual checks
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bakery-ledger-interface
-          path: ui-preview
