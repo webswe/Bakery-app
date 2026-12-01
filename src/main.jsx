@@ -967,7 +967,7 @@ function App() {
                   onChange={(event) => navigate(event.target.value)}
                 >
                   <option value="" disabled>
-                    More {section.name.toLowerCase()} tools…
+                    More tools…
                   </option>
                   {toolGroups.map(([label, names]) => (
                     <optgroup key={label} label={label}>
@@ -1431,100 +1431,102 @@ function App() {
                   saveModalDraft(event.currentTarget);
               }}
             >
-              {modalDraftSaved === false && (
-                <p className="hint" role="status">
-                  Draft autosave is unavailable. Save this form before closing
-                  to keep your changes.
-                </p>
-              )}
-              {modal.restoredDraft && modalDraftSaved !== false && (
-                <p className="draft-status">Recovered your autosaved draft.</p>
-              )}
-              {modal.type === "tax" ? (
-                <>
-                  <p className="hint">
-                    Saved defaults for new purchases. Existing items and sales
-                    retain their rates; edit an item to change its purchase tax.
+              <div className="modal-fields">
+                {modalDraftSaved === false && (
+                  <p className="hint" role="status">
+                    Draft autosave is unavailable. Save this form before closing
+                    to keep your changes.
                   </p>
-                  <h3>Purchase-tax defaults</h3>
-                  <label>
-                    Food purchase tax (%)
-                    <input
-                      name="food"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      defaultValue={data.taxRates.food}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Other purchase tax (%)
-                    <input
-                      name="other"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      defaultValue={data.taxRates.other}
-                      required
-                    />
-                  </label>
-                  <label className="tax-apply-check">
-                    <input name="applyPurchaseRates" type="checkbox" />
-                    <span>
-                      Update the saved rate on existing inventory items
-                      <small>
-                        Each item keeps its current Added, Included, or Exempt
-                        treatment. Exempt items remain exempt.
-                      </small>
-                    </span>
-                  </label>
-                  <div className="conversion-box">
-                    <h3>Customer sales tax</h3>
-                    <p>
-                      Separate from tax paid on ingredients. Used for new quotes
-                      and direct sales. Recipe selling prices are treated as
-                      before-tax prices for new direct sales.
+                )}
+                {modal.restoredDraft && modalDraftSaved !== false && (
+                  <p className="draft-status">Recovered your autosaved draft.</p>
+                )}
+                {modal.type === "tax" ? (
+                  <>
+                    <p className="hint">
+                      Saved defaults for new purchases. Existing items and sales
+                      retain their rates; edit an item to change its purchase tax.
                     </p>
+                    <h3>Purchase-tax defaults</h3>
                     <label>
-                      Default customer sales tax (%)
+                      Food purchase tax (%)
                       <input
-                        name="salesTaxRate"
+                        name="food"
                         type="number"
                         min="0"
                         max="100"
                         step="any"
-                        defaultValue={data.salesTaxRate}
+                        defaultValue={data.taxRates.food}
                         required
                       />
                     </label>
-                    <p className="hint">
-                      This does not change saved quotes, accepted orders,
-                      historical sales or finished-stock costs.
-                    </p>
-                  </div>
-                </>
-              ) : modal.type === "item" ? (
-                <ItemFields item={modal.value} taxRates={data.taxRates} />
-              ) : modal.type === "recipe" ? (
-                <RecipeFields
-                  recipe={modal.value}
-                  items={data.items}
-                  data={data}
-                  save={save}
-                  onCreateIngredient={createRecipeIngredient}
-                  onStructureChange={(lines) =>
-                    saveModalDraft(modalForm.current, lines)
-                  }
-                />
-              ) : modal.type === "sale" ? (
-                <SaleFields data={data} />
-              ) : (
-                <ExpenseFields expense={modal.value} />
-              )}
-              {error && <div className="error">{error}</div>}
+                    <label>
+                      Other purchase tax (%)
+                      <input
+                        name="other"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        defaultValue={data.taxRates.other}
+                        required
+                      />
+                    </label>
+                    <label className="tax-apply-check">
+                      <input name="applyPurchaseRates" type="checkbox" />
+                      <span>
+                        Update the saved rate on existing inventory items
+                        <small>
+                          Each item keeps its current Added, Included, or Exempt
+                          treatment. Exempt items remain exempt.
+                        </small>
+                      </span>
+                    </label>
+                    <div className="conversion-box">
+                      <h3>Customer sales tax</h3>
+                      <p>
+                        Separate from tax paid on ingredients. Used for new quotes
+                        and direct sales. Recipe selling prices are treated as
+                        before-tax prices for new direct sales.
+                      </p>
+                      <label>
+                        Default customer sales tax (%)
+                        <input
+                          name="salesTaxRate"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="any"
+                          defaultValue={data.salesTaxRate}
+                          required
+                        />
+                      </label>
+                      <p className="hint">
+                        This does not change saved quotes, accepted orders,
+                        historical sales or finished-stock costs.
+                      </p>
+                    </div>
+                  </>
+                ) : modal.type === "item" ? (
+                  <ItemFields item={modal.value} taxRates={data.taxRates} />
+                ) : modal.type === "recipe" ? (
+                  <RecipeFields
+                    recipe={modal.value}
+                    items={data.items}
+                    data={data}
+                    save={save}
+                    onCreateIngredient={createRecipeIngredient}
+                    onStructureChange={(lines) =>
+                      saveModalDraft(modalForm.current, lines)
+                    }
+                  />
+                ) : modal.type === "sale" ? (
+                  <SaleFields data={data} />
+                ) : (
+                  <ExpenseFields expense={modal.value} />
+                )}
+                {error && <div className="error">{error}</div>}
+              </div>
               <div className="modal-actions">
                 {modal.type === "item" && modal.value?.id && (
                   <button

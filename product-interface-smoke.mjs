@@ -126,6 +126,9 @@ try {
   await page.getByRole("button", { name: "Edit recipe", exact: false }).first().click();
   const dialog = page.getByRole("dialog", { name: "Edit recipe", exact: true });
   await dialog.getByRole("region", { name: "Ingredients & packaging", exact: true }).waitFor();
+  const desktopFooter = await dialog.locator(".modal-actions").boundingBox();
+  const desktopDialog = await dialog.boundingBox();
+  assert.ok(desktopFooter.y + desktopFooter.height <= desktopDialog.y + desktopDialog.height + 1);
   await capture("desktop-recipe", true);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
@@ -143,11 +146,19 @@ try {
   const newRecipe = page.getByRole("dialog", { name: "New recipe", exact: true });
   await newRecipe.getByRole("region", { name: "Ingredients & packaging", exact: true }).waitFor();
   assert.equal(await newRecipe.getByRole("button", { name: "Save recipe" }).isVisible(), true);
-  await capture("phone-recipe");
+  const mobileFooter = await newRecipe.locator(".modal-actions").boundingBox();
+  const mobileDialog = await newRecipe.boundingBox();
+  assert.ok(mobileFooter.y + mobileFooter.height <= mobileDialog.y + mobileDialog.height + 1);
+  await capture("phone-recipe", true);
   await newRecipe.getByRole("button", { name: "Close", exact: true }).click();
   await nav.getByRole("button", { name: "Stock", exact: true }).click();
-  await page.getByRole("button", { name: "Inventory", exact: true }).click();
+  await page.getByRole("button", { name: "Stock movements", exact: true }).click();
+  await page.getByRole("heading", { name: "Stock movements", exact: true }).waitFor();
   await expectFit("Phone stock");
+  await capture("phone-stock");
+  await page.setViewportSize({ width: 320, height: 760 });
+  await nav.getByRole("button", { name: "Overview", exact: true }).click();
+  await expectFit("Small phone overview");
   assert.deepEqual(errors, []);
   console.log("Verified responsive navigation, dashboard settings, chart scales, recipe editor, and stock view.");
 } finally {

@@ -109,6 +109,7 @@ export default function Dashboard({
       setCustomizing(false);
   };
   const visible = (id) => !config.hidden.includes(id);
+  const dashboardAction = customizing ? "Save dashboard" : "Customize dashboard";
   const showFinancials = config.showSummary || config.showMetrics;
   const hasActivity = summary.orders > 0 || summary.expenses.length > 0;
   const monthLabel = new Intl.DateTimeFormat(undefined, {
@@ -449,7 +450,12 @@ export default function Dashboard({
     },
   ];
   const financials = [
-    ["Total revenue", summary.revenue, "Excludes recorded tax", CircleDollarSign],
+    [
+      "Total revenue",
+      summary.revenue,
+      "Excludes recorded tax",
+      CircleDollarSign,
+    ],
     ["Cost of goods", summary.costs, "Production costs", Boxes],
     ["Operating expenses", summary.overhead, "Business expenses", ReceiptText],
     ["Net profit", summary.profit, "After all costs", ChartNoAxesCombined],
@@ -472,7 +478,9 @@ export default function Dashboard({
             />
           </label>
           <button
-            className="secondary"
+            className="secondary dashboard-customize"
+            aria-label={dashboardAction}
+            title={dashboardAction}
             aria-expanded={customizing}
             onClick={() => {
               if (customizing) closeCustomizer();
@@ -483,7 +491,7 @@ export default function Dashboard({
             }}
           >
             <Settings2 size={16} aria-hidden="true" />
-            {customizing ? "Save dashboard" : "Customize dashboard"}
+            <span>{dashboardAction}</span>
           </button>
         </div>
       </div>
