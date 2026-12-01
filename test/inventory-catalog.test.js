@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  findIngredientsByName,
   removeInventoryItem,
   saveInventoryItem,
 } from "../src/inventoryCatalog.js";
@@ -79,4 +80,18 @@ test("editing a count item to cookies keeps its existing on-hand and lot counts"
     { itemId: "cookies", quantity: 8, remaining: 6, unit: "cookie" },
   ]);
   assert.equal(data.inventoryLots[0].unit, "each");
+});
+
+test("quick add suggests existing ingredients with matching names", () => {
+  const items = [
+    { id: "a", name: "Chocolate cookies" },
+    { id: "b", name: "chocolate  Cookies", type: "ingredient" },
+    { id: "c", name: "Chocolate cookies", type: "packaging" },
+    { id: "d", name: "Chocolate cookies with sprinkles" },
+  ];
+  assert.deepEqual(findIngredientsByName(items, " CHOCOLATE   cookies "), [
+    items[0],
+    items[1],
+  ]);
+  assert.deepEqual(findIngredientsByName(items, "  "), []);
 });

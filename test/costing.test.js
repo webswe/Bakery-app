@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { convert, convertItem, lineCost, recipeCost } from "../src/costing.js";
+import {
+  canMeasureItemIn,
+  convert,
+  convertItem,
+  lineCost,
+  recipeCost,
+} from "../src/costing.js";
 test("two US cups calculate package count with density and tax", () => {
   const r = lineCost({ itemId: "milk", amount: 2, unit: "cup" }, [
     {
@@ -121,4 +127,16 @@ test("cookie-to-weight conversions use the ingredient's weight per piece", () =>
   assert.throws(() => convertItem(3, "cookie", "g"), /grams per piece/);
   assert.equal(convertItem(3, "cookie", "g", { gramsPerEach: 18 }), 54);
   assert.equal(convertItem(54, "g", "cookie", { gramsPerEach: 18 }), 3);
+});
+
+test("recipe unit choices require the item's saved conversion data", () => {
+  const cookies = { unit: "cookie" };
+  assert.equal(canMeasureItemIn(cookies, "each"), true);
+  assert.equal(canMeasureItemIn(cookies, "cookie"), true);
+  assert.equal(canMeasureItemIn(cookies, "g"), false);
+  assert.equal(canMeasureItemIn(cookies, "cup"), false);
+  assert.equal(canMeasureItemIn({ ...cookies, gramsPerEach: 18 }, "g"), true);
+  assert.equal(canMeasureItemIn({ unit: "g", gramsPerCup: 120 }, "cup"), true);
+  assert.equal(canMeasureItemIn({ unit: "can", gramsPerCan: 397 }, "g"), true);
+  assert.equal(canMeasureItemIn(cookies, ""), false);
 });

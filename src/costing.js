@@ -57,6 +57,16 @@ export function convert(amount, from, to, density) {
   }
   return base / b[1];
 }
+export function canMeasureItemIn(item, unit) {
+  if (!Object.hasOwn(units, unit) || !Object.hasOwn(units, item.unit))
+    return false;
+  try {
+    const quantity = convertItem(1, unit, item.unit, item);
+    return Number.isFinite(quantity) && quantity > 0;
+  } catch {
+    return false;
+  }
+}
 export function lineCost(line, items) {
   const item = items.find((i) => i.id === line.itemId);
   if (!item) throw Error("Ingredient or packaging item is missing.");

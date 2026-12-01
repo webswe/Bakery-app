@@ -1,6 +1,21 @@
 import { convertItem, units } from "./costing.js";
 import { purchaseTax } from "./taxation.js";
 
+const normalizeItemName = (name) =>
+  String(name ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
+export function findIngredientsByName(items, name) {
+  const normalized = normalizeItemName(name);
+  if (!normalized) return [];
+  return items.filter(
+    (item) =>
+      item.type !== "packaging" && normalizeItemName(item.name) === normalized,
+  );
+}
+
 export function saveInventoryItem(data, fields, id) {
   const previous = data.items.find((item) => item.id === id);
   const item = {

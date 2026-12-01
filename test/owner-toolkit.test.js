@@ -100,7 +100,8 @@ test("timeline expands recipe phases and recurring tasks match the day", () => {
   assert.equal(tasksForDate(source, "2026-11-06")[0].title, "Feed starter");
 });
 
-test("order intake, CSV round-trip, trends and backup preview preserve records", () => {
+test("order intake, CSV round-trip, trends and backup preview preserve records", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 28, 12) });
   let source = data();
   source = saveOrderRequest(source, {
     customer: "Ana",
