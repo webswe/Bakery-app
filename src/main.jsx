@@ -813,7 +813,9 @@ function App() {
           <button
             type="button"
             className="sidebar-toggle"
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={
+              sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+            }
             aria-pressed={sidebarCollapsed}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => setSidebarCollapsed((current) => !current)}
@@ -982,7 +984,7 @@ function App() {
           )}
           <PinnedShortcuts
             pinned={pinnedPages}
-            recent={recentPages}
+            recent={recentPages.filter((name) => name !== page)}
             navigate={navigate}
             onUnpin={togglePinnedPage}
           />
@@ -1249,7 +1251,9 @@ function App() {
                                   <small>
                                     {s.quantity} sold
                                     {s.orderType ? ` · ${s.orderType}` : ""}
-                                    {["unpaid", "partial"].includes(s.paymentStatus)
+                                    {["unpaid", "partial"].includes(
+                                      s.paymentStatus,
+                                    )
                                       ? " · Payment due"
                                       : ""}
                                   </small>
@@ -1271,7 +1275,9 @@ function App() {
                                   {s.type}
                                 </span>
                               </td>
-                              <td className="num">{money(s.total ?? s.amount)}</td>
+                              <td className="num">
+                                {money(s.total ?? s.amount)}
+                              </td>
                               <td>
                                 {s.type === "Sale" &&
                                   ["unpaid", "partial"].includes(

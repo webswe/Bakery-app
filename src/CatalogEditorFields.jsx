@@ -642,15 +642,15 @@ export function RecipeFields({
   return (
     <>
       <div className="recipe-identity">
-      <label>
-        Recipe name
-        <input
-          name="name"
-          defaultValue={r.name}
-          required
-          placeholder="e.g. Tres leches cups"
-        />
-      </label>
+        <label>
+          Recipe name
+          <input
+            name="name"
+            defaultValue={r.name}
+            required
+            placeholder="e.g. Tres leches cups"
+          />
+        </label>
         <label>
           Category
           <input
@@ -672,15 +672,21 @@ export function RecipeFields({
           />
         </label>
       </div>
-      <section className="recipe-materials" aria-labelledby="recipe-materials-title">
+      <section
+        className="recipe-materials"
+        aria-labelledby="recipe-materials-title"
+      >
         <div className="recipe-materials-heading">
           <h3 id="recipe-materials-title">Ingredients &amp; packaging</h3>
           {!!lines.length && (
-            <span>{lines.length} {lines.length === 1 ? "line" : "lines"}</span>
+            <span>
+              {lines.length} {lines.length === 1 ? "line" : "lines"}
+            </span>
           )}
         </div>
         <p className="hint">
-          Enter amounts for the whole batch. Fractions such as 1/2 and 1 1/2 work alongside decimals.
+          Enter amounts for the whole batch. Fractions such as 1/2 and 1 1/2
+          work alongside decimals.
         </p>
         <div className="recipe-preset-tools">
           {[
@@ -740,7 +746,8 @@ export function RecipeFields({
                 )}
                 {items.map((entry) => (
                   <option key={entry.id} value={entry.id}>
-                    {entry.name} {entry.type === "packaging" ? "(packaging)" : ""}
+                    {entry.name}{" "}
+                    {entry.type === "packaging" ? "(packaging)" : ""}
                   </option>
                 ))}
               </select>

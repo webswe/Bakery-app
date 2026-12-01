@@ -19,11 +19,20 @@ import RevenueCostChart from "./RevenueCostChart.jsx";
 import { normalizeDashboardConfig } from "./dashboardConfig.js";
 import { normalizeOwnerGoals, taskSummary } from "./ownerPlanning.js";
 import { localDay, money } from "./uiFormatters.js";
-import { readOptionalStorage, writeOptionalStorage } from "./optionalWorkspaceStorage.js";
+import {
+  readOptionalStorage,
+  writeOptionalStorage,
+} from "./optionalWorkspaceStorage.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
 import { pickupIsDue } from "./pickupQueue.js";
 
-export default function Dashboard({ data, month, onMonthChange, save, navigate }) {
+export default function Dashboard({
+  data,
+  month,
+  onMonthChange,
+  save,
+  navigate,
+}) {
   const savedConfig = normalizeDashboardConfig(data.settings?.dashboard);
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(savedConfig);
@@ -114,10 +123,7 @@ export default function Dashboard({ data, month, onMonthChange, save, navigate }
   const cards = {
     trend: (
       <section className="panel dashboard-card dashboard-wide" key="trend">
-        <PanelHeading
-          title="Revenue & costs"
-          text={monthLabel}
-        />
+        <PanelHeading title="Revenue & costs" text={monthLabel} />
         {hasActivity ? (
           <RevenueCostChart
             daily={daily}
@@ -443,7 +449,7 @@ export default function Dashboard({ data, month, onMonthChange, save, navigate }
     },
   ];
   const financials = [
-    ["Total revenue", summary.revenue, "Before sales tax", CircleDollarSign],
+    ["Total revenue", summary.revenue, "Excludes recorded tax", CircleDollarSign],
     ["Cost of goods", summary.costs, "Production costs", Boxes],
     ["Operating expenses", summary.overhead, "Business expenses", ReceiptText],
     ["Net profit", summary.profit, "After all costs", ChartNoAxesCombined],
@@ -489,13 +495,18 @@ export default function Dashboard({ data, month, onMonthChange, save, navigate }
         />
       )}
       {(showFinancials || config.showToday) && (
-        <div className={`dashboard-summary${showFinancials && config.showToday ? " with-queue" : ""}`}>
+        <div
+          className={`dashboard-summary${showFinancials && config.showToday ? " with-queue" : ""}`}
+        >
           {showFinancials && (
             <div className="dashboard-finances">
               {config.showSummary && (
                 <div className="stats">
                   {financials.map(([title, value, hint, Icon], index) => (
-                    <div className={`stat${index === 3 ? " green" : ""}`} key={title}>
+                    <div
+                      className={`stat${index === 3 ? " green" : ""}`}
+                      key={title}
+                    >
                       <div className="stat-heading">
                         <span>{title}</span>
                         <Icon size={17} aria-hidden="true" />
@@ -515,7 +526,9 @@ export default function Dashboard({ data, month, onMonthChange, save, navigate }
                     ["Portions sold", summary.portions],
                     [
                       "Average sale",
-                      summary.orders ? money(summary.revenue / summary.orders) : "—",
+                      summary.orders
+                        ? money(summary.revenue / summary.orders)
+                        : "—",
                     ],
                     [
                       "Net margin",
@@ -540,23 +553,34 @@ export default function Dashboard({ data, month, onMonthChange, save, navigate }
             </div>
           )}
           {config.showToday && (
-            <section className="panel today-board" aria-labelledby="overview-today-title">
+            <section
+              className="panel today-board"
+              aria-labelledby="overview-today-title"
+            >
               <div className="today-heading">
                 <h2 id="overview-today-title">Today’s work</h2>
                 <time dateTime={day}>{todayLabel}</time>
               </div>
               <div className="today-grid">
-                {todayRows.map(({ page, title, value, detail, icon: Icon, context }) => (
-                  <button key={page} onClick={() => navigate(page, context)}>
-                    <span className="today-icon"><Icon size={16} aria-hidden="true" /></span>
-                    <span className="today-copy">
-                      <span>{title}</span>
-                      {detail && <small>{detail}</small>}
-                    </span>
-                    <strong>{value}</strong>
-                    <ArrowUpRight className="today-arrow" size={15} aria-hidden="true" />
-                  </button>
-                ))}
+                {todayRows.map(
+                  ({ page, title, value, detail, icon: Icon, context }) => (
+                    <button key={page} onClick={() => navigate(page, context)}>
+                      <span className="today-icon">
+                        <Icon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="today-copy">
+                        <span>{title}</span>
+                        {detail && <small>{detail}</small>}
+                      </span>
+                      <strong>{value}</strong>
+                      <ArrowUpRight
+                        className="today-arrow"
+                        size={15}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ),
+                )}
               </div>
             </section>
           )}

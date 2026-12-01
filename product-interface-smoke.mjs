@@ -102,6 +102,7 @@ try {
   await page.getByText("Record sales or expenses to see your monthly trend.").waitFor();
   await monthInput.fill(initialMonth);
   await revenue.waitFor();
+  await monthInput.blur();
   await expectFit("Desktop overview");
   await capture("desktop-overview", true);
 
@@ -125,7 +126,7 @@ try {
   await page.getByRole("button", { name: "Edit recipe", exact: false }).first().click();
   const dialog = page.getByRole("dialog", { name: "Edit recipe", exact: true });
   await dialog.getByRole("region", { name: "Ingredients & packaging", exact: true }).waitFor();
-  await capture("desktop-recipe");
+  await capture("desktop-recipe", true);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });

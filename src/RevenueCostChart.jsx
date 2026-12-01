@@ -14,13 +14,18 @@ function chartScale(daily) {
   const minimum = Math.min(0, ...amounts);
   const interval = (maximum - minimum || 4) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(interval));
-  const step = [1, 2, 2.5, 5, 10].find((factor) => factor * magnitude >= interval) * magnitude;
+  const step =
+    [1, 2, 2.5, 5, 10].find((factor) => factor * magnitude >= interval) *
+    magnitude;
   const low = Math.floor(minimum / step);
   const high = Math.max(low + 1, Math.ceil(maximum / step));
   return {
     minimum: low * step,
     maximum: high * step,
-    ticks: Array.from({ length: high - low + 1 }, (_, index) => (index + low) * step),
+    ticks: Array.from(
+      { length: high - low + 1 },
+      (_, index) => (index + low) * step,
+    ),
   };
 }
 
@@ -45,7 +50,8 @@ export default function RevenueCostChart({ daily, style, label }) {
   const bottom = height - 30;
   const slot = (right - left) / daily.length;
   const x = (index) => left + slot * (index + 0.5);
-  const y = (value) => bottom - ((value - minimum) / (maximum - minimum)) * (bottom - top);
+  const y = (value) =>
+    bottom - ((value - minimum) / (maximum - minimum)) * (bottom - top);
   const baseline = y(0);
   const points = (key) =>
     daily.map((entry, index) => `${x(index)},${y(entry[key])}`).join(" ");
@@ -56,14 +62,24 @@ export default function RevenueCostChart({ daily, style, label }) {
   return (
     <div className="revenue-chart">
       <div className="chart-key" aria-hidden="true">
-        <span><i /> Revenue</span>
-        <span><i /> Total costs</span>
+        <span>
+          <i /> Revenue
+        </span>
+        <span>
+          <i /> Total costs
+        </span>
       </div>
       <div className="chart-wrap" ref={container}>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
           {ticks.map((value) => (
             <g key={value}>
-              <line x1={left} x2={right} y1={y(value)} y2={y(value)} className={value === 0 ? "chart-baseline" : "chart-gridline"} />
+              <line
+                x1={left}
+                x2={right}
+                y1={y(value)}
+                y2={y(value)}
+                className={value === 0 ? "chart-baseline" : "chart-gridline"}
+              />
               <text x={left - 8} y={y(value) + 4} textAnchor="end">
                 {currencyTick.format(value)}
               </text>
@@ -72,7 +88,10 @@ export default function RevenueCostChart({ daily, style, label }) {
           {style === "bars" ? (
             daily.map((entry, index) => (
               <g key={entry.day}>
-                <title>Day {entry.day} · {money(entry.revenue)} revenue · {money(entry.cost)} costs</title>
+                <title>
+                  Day {entry.day} · {money(entry.revenue)} revenue ·{" "}
+                  {money(entry.cost)} costs
+                </title>
                 {["revenue", "cost"].map((series, position) => {
                   const barWidth = slot * 0.33;
                   const value = y(entry[series]);
@@ -100,12 +119,18 @@ export default function RevenueCostChart({ daily, style, label }) {
               <polyline className="cost-line" points={points("cost")} />
             </>
           )}
-          {daily.map((entry, index) =>
-            labeledDays.includes(entry.day) && (
-              <text key={entry.day} x={x(index)} y={height - 9} textAnchor="middle">
-                {entry.day}
-              </text>
-            ),
+          {daily.map(
+            (entry, index) =>
+              labeledDays.includes(entry.day) && (
+                <text
+                  key={entry.day}
+                  x={x(index)}
+                  y={height - 9}
+                  textAnchor="middle"
+                >
+                  {entry.day}
+                </text>
+              ),
           )}
         </svg>
       </div>

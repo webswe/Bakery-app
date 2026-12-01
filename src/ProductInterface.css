@@ -328,7 +328,8 @@
     background: transparent;
   }
 
-  .content .workspace-tabs::after {
+  .content .workspace-tabs::after,
+  .content .workspace-tabs button::before {
     display: none;
   }
 
@@ -410,7 +411,11 @@
   }
 
   .app .secondary:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--app-accent) 37%, var(--interface-line));
+    border-color: color-mix(
+      in srgb,
+      var(--app-accent) 37%,
+      var(--interface-line)
+    );
     background: var(--interface-active);
     filter: none;
   }
@@ -558,7 +563,11 @@
   }
 
   .dashboard-finances .stat.green {
-    border-color: color-mix(in srgb, var(--app-accent) 28%, var(--interface-line));
+    border-color: color-mix(
+      in srgb,
+      var(--app-accent) 28%,
+      var(--interface-line)
+    );
     background: var(--interface-active);
   }
 
@@ -566,6 +575,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
+    min-height: calc(2.8 * var(--type-label));
     gap: 5px;
     color: var(--interface-muted);
   }
@@ -858,7 +868,9 @@
   }
 
   .app > .overlay {
+    z-index: 60;
     background: rgb(16 28 22 / 54%);
+    backdrop-filter: none;
   }
 
   .app .modal {
