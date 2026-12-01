@@ -122,7 +122,7 @@ const QuickSearch = forwardRef(function QuickSearch(
           setOpen(true);
         }}
         onKeyDown={handleKeys}
-        placeholder="Find or run a command…"
+        placeholder="Search workspace…"
         aria-label="Search pages and records or run an action"
       />
       {query && (
@@ -139,7 +139,7 @@ const QuickSearch = forwardRef(function QuickSearch(
           <X size={14} />
         </button>
       )}
-      <kbd>⌘/Ctrl K</kbd>
+      <kbd>{navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
       {open && (
         <div className="quick-search-results">
           <div
