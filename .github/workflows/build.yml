@@ -6,6 +6,7 @@ on:
 jobs:
   validate:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -18,6 +19,18 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Format recipe logic for verification
+        if: runner.os == 'Linux'
+        run: |
+          npm exec prettier -- --write src/inventoryCatalog.js src/costing.js src/CatalogEditorFields.jsx test/costing.test.js test/inventory-catalog.test.js
+          echo LOGIC_FORMAT_START
+          git --no-pager diff --no-color -- src/inventoryCatalog.js src/costing.js src/CatalogEditorFields.jsx test/costing.test.js test/inventory-catalog.test.js
+          echo LOGIC_FORMAT_END
       - run: npm test
       - run: npm run format:check
       - run: npm run build
+      - name: Smoke test Recipe Studio ingredient logic
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          node recipe-ingredient-logic-smoke.mjs

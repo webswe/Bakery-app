@@ -1,8 +1,9 @@
-import React, { useId, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { saveRecipePreset } from "./bakeryOperations.js";
-import { lineCost, unitLabels, units } from "./costing.js";
+import { canMeasureItemIn, lineCost, unitLabels, units } from "./costing.js";
+import { findIngredientsByName } from "./inventoryCatalog.js";
 import { parseQuantity } from "./quantity.js";
 import { recipeSaleDetails } from "./recipePricing.js";
 import { purchaseMode, purchaseTax } from "./taxation.js";
@@ -10,22 +11,58 @@ import { money } from "./uiFormatters.js";
 
 const uid = () => crypto.randomUUID();
 
-function UnitSelect({ name, value, onChange, form }) {
+const allUnits = Object.keys(units);
+
+function UnitSelect({
+  name,
+  value,
+  defaultValue,
+  onChange,
+  form,
+  label,
+  options = allUnits,
+}) {
   return (
     <select
       name={name}
       form={form}
-      defaultValue={value || "g"}
+      aria-label={label}
+      value={value}
+      defaultValue={defaultValue}
       onChange={onChange}
+      disabled={!options.length}
     >
-      {Object.keys(units).map((u) => (
-        <option key={u} value={u}>
-          {unitLabels[u]}
+      {!value && !options.length && <option value="">Choose an item</option>}
+      {value && !options.includes(value) && (
+        <option value={value} disabled>
+          {unitLabels[value] || value} (conversion unavailable)
+        </option>
+      )}
+      {options.map((unit) => (
+        <option key={unit} value={unit}>
+          {unitLabels[unit]}
         </option>
       ))}
     </select>
   );
 }
+
+function RecipeUnitSelect({ item, value, onChange }) {
+  const options = useMemo(
+    () => (item ? allUnits.filter((unit) => canMeasureItemIn(item, unit)) : []),
+    [item],
+  );
+  return (
+    <UnitSelect
+      name="lineUnit"
+      label="Recipe unit"
+      value={value}
+      options={options}
+      onChange={onChange}
+    />
+  );
+}
+
 export function ItemFields({ item: i = {}, taxRates }) {
   const [mode, setMode] = useState(i.id ? purchaseMode(i) : "added"),
     [price, setPrice] = useState(i.price ?? ""),
@@ -81,7 +118,7 @@ export function ItemFields({ item: i = {}, taxRates }) {
         </label>
         <label>
           Unit
-          <UnitSelect name="unit" value={i.unit} />
+          <UnitSelect name="unit" defaultValue={i.unit || "g"} />
         </label>
       </div>
       <label>
@@ -310,33 +347,27 @@ export function ItemFields({ item: i = {}, taxRates }) {
     </>
   );
 }
-function RecipeIngredientEntry({ foodTax, onSave, children }) {
-  const formId = useId();
+function RecipeIngredientEntry({ items, foodTax, createIngredient, onAdd }) {
   const toggle = useRef(null);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
 
   function close() {
     setOpen(false);
-    setError("");
     toggle.current?.focus();
-  }
-
-  function submit(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    try {
-      onSave(Object.fromEntries(new FormData(event.currentTarget)));
-      close();
-    } catch (error) {
-      setError(error.message);
-    }
   }
 
   return (
     <>
       <div className="recipe-ingredient-actions">
-        {children}
+        <button
+          type="button"
+          className="secondary"
+          disabled={!items.length}
+          onClick={() => onAdd()}
+        >
+          <Plus size={16} />
+          Add existing ingredient or packaging
+        </button>
         <button
           ref={toggle}
           type="button"
@@ -349,77 +380,164 @@ function RecipeIngredientEntry({ foodTax, onSave, children }) {
         </button>
       </div>
       {open && (
-        <section className="conversion-box" aria-label="New ingredient">
-          {/* Keep ingredient and recipe validation independent in the same editor. */}
-          {createPortal(<form id={formId} onSubmit={submit} />, document.body)}
-          <h3>New ingredient</h3>
-          <p className="hint">
-            Saves to Ingredients &amp; Packaging and adds a line to this recipe.
-          </p>
-          <label>
-            Ingredient name
-            <input
-              form={formId}
-              name="name"
-              placeholder="e.g. Chocolate sandwich cookies"
-              required
-              autoFocus
-            />
-          </label>
-          <div className="form-row">
-            <label>
-              Net package quantity
-              <input
-                form={formId}
-                name="amount"
-                type="number"
-                min="0.001"
-                step="any"
-                required
-              />
-            </label>
-            <label>
-              Unit
-              <UnitSelect form={formId} name="unit" value="g" />
-            </label>
-          </div>
-          <div className="form-row">
-            <label>
-              Package price ($)
-              <input
-                form={formId}
-                name="price"
-                type="number"
-                min="0"
-                step="0.01"
-                required
-              />
-            </label>
-            <label>
-              Purchase tax treatment
-              <select form={formId} name="taxMode" defaultValue="added">
-                <option value="added">Add {foodTax}% food tax</option>
-                <option value="included">Tax already included</option>
-                <option value="exempt">Tax exempt / no tax</option>
-              </select>
-            </label>
-          </div>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="recipe-ingredient-actions">
-            <button className="secondary" type="button" onClick={close}>
-              Cancel ingredient
-            </button>
-            <button className="primary" type="submit" form={formId}>
-              Save ingredient
-            </button>
-          </div>
-        </section>
+        <RecipeIngredientForm
+          items={items}
+          foodTax={foodTax}
+          createIngredient={createIngredient}
+          onAdd={(item) => {
+            onAdd(item);
+            setOpen(false);
+          }}
+          onCancel={close}
+        />
       )}
     </>
+  );
+}
+
+const packageWeightFields = {
+  can: { name: "gramsPerCan", label: "Grams per can" },
+  count: { name: "gramsPerEach", label: "Grams per piece" },
+  stick: { name: "gramsPerStick", label: "Grams per stick" },
+};
+
+function RecipeIngredientForm({
+  items,
+  foodTax,
+  createIngredient,
+  onAdd,
+  onCancel,
+}) {
+  const formId = useId();
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("g");
+  const [error, setError] = useState("");
+  const matches = findIngredientsByName(items, name);
+  const weightField = packageWeightFields[units[unit][0]];
+
+  function submit(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      const fields = Object.fromEntries(new FormData(event.currentTarget));
+      onAdd(createIngredient(fields));
+    } catch (error) {
+      setError(error.message);
+    }
+  }
+
+  return (
+    <section className="conversion-box" aria-label="New ingredient">
+      {/* Keep ingredient and recipe validation independent in the same editor. */}
+      {createPortal(<form id={formId} onSubmit={submit} />, document.body)}
+      <h3>New ingredient</h3>
+      <p className="hint">
+        Save an ingredient to your catalog and add it to this recipe.
+      </p>
+      <label>
+        Ingredient name
+        <input
+          form={formId}
+          name="name"
+          placeholder="e.g. Chocolate sandwich cookies"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          autoFocus
+        />
+      </label>
+      {!!matches.length && (
+        <div>
+          <p className="hint" role="status">
+            Already in your ingredient catalog. Choose a match to use its saved
+            package size and price.
+          </p>
+          <div className="recipe-ingredient-actions">
+            {matches.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="secondary"
+                onClick={() => onAdd(item)}
+              >
+                Use {item.name} ({item.amount} {unitLabels[item.unit]}
+                {item.supplier ? ` · ${item.supplier}` : ""})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="form-row">
+        <label>
+          Net package quantity
+          <input
+            form={formId}
+            name="amount"
+            type="number"
+            min="0.001"
+            step="any"
+            required
+          />
+        </label>
+        <label>
+          Unit
+          <UnitSelect
+            form={formId}
+            name="unit"
+            value={unit}
+            onChange={(event) => setUnit(event.target.value)}
+          />
+        </label>
+      </div>
+      {weightField && (
+        <label>
+          {weightField.label} (optional)
+          <input
+            key={weightField.name}
+            form={formId}
+            name={weightField.name}
+            type="number"
+            min="0.001"
+            step="any"
+          />
+          <small className="hint">Allows this item to be measured by weight.</small>
+        </label>
+      )}
+      <div className="form-row">
+        <label>
+          Package price ($)
+          <input
+            form={formId}
+            name="price"
+            type="number"
+            min="0"
+            step="0.01"
+            required
+          />
+        </label>
+        <label>
+          Purchase tax treatment
+          <select form={formId} name="taxMode" defaultValue="added">
+            <option value="added">Add {foodTax}% food tax</option>
+            <option value="included">Tax already included</option>
+            <option value="exempt">Tax exempt / no tax</option>
+          </select>
+        </label>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="recipe-ingredient-actions">
+        <button className="secondary" type="button" onClick={onCancel}>
+          Cancel ingredient
+        </button>
+        <button className="primary" type="submit" form={formId}>
+          {matches.length ? "Save as a separate ingredient" : "Save ingredient"}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -433,15 +551,52 @@ export function RecipeFields({
 }) {
   const savedSale = recipeSaleDetails(r);
   const [lines, setLines] = useState(
-      (r.lines || []).map((l) => ({ ...l, key: uid() })),
+      (r.lines || []).map((line) => ({
+        ...line,
+        key: uid(),
+        itemId: line.itemId ?? "",
+        amount: line.amount ?? "",
+        unit: line.unit ?? "",
+      })),
     ),
     [yieldN, setYield] = useState(r.yield || 1),
     [saleFormat, setSaleFormat] = useState(savedSale.format),
     [saleQuantity, setSaleQuantity] = useState(savedSale.quantity),
-    [salePrice, setSalePrice] = useState(savedSale.salePrice);
-  let total = 0,
-    ingredientTotal = 0,
-    packagingTotal = 0;
+    [salePrice, setSalePrice] = useState(savedSale.salePrice),
+    [newLineKey, setNewLineKey] = useState(null);
+  const itemsById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const presetLines = { component: [], packaging: [] };
+  let ingredientTotal = 0;
+  let packagingTotal = 0;
+  const rows = lines.map((line) => {
+    const item = itemsById.get(line.itemId);
+    if (!item)
+      return line.itemId
+        ? { line, item, error: "This item is no longer in the catalog." }
+        : { line, item, hint: "Choose an ingredient or packaging item." };
+    if (!String(line.amount).trim())
+      return { line, item, hint: "Enter the quantity used in the batch." };
+    try {
+      const amount = parseQuantity(line.amount);
+      const details = lineCost({ ...line, amount }, [item]);
+      const kind = item.type === "packaging" ? "packaging" : "component";
+      presetLines[kind].push({ itemId: item.id, amount, unit: line.unit });
+      if (item.needsPrice)
+        return { line, item, error: `Set a purchase price for ${item.name}.` };
+      if (kind === "packaging") packagingTotal += details.cost;
+      else ingredientTotal += details.cost;
+      return { line, item, details };
+    } catch (error) {
+      return { line, item, error: error.message };
+    }
+  });
+  const measurementsReady =
+    presetLines.component.length + presetLines.packaging.length === lines.length;
+  const costsReady = rows.length > 0 && rows.every((row) => row.details);
+  const materialsTotal = ingredientTotal + packagingTotal;
 
   function changeStructure(nextLines) {
     setLines(nextLines);
@@ -449,23 +604,36 @@ export function RecipeFields({
   }
 
   function addItem(item) {
+    const key = uid();
+    setNewLineKey(key);
     changeStructure([
       ...lines,
-      { key: uid(), itemId: item.id, amount: 1, unit: item.unit },
+      { key, itemId: item?.id || "", amount: "", unit: item?.unit || "" },
     ]);
+  }
+
+  function changeLineItem(line, item) {
+    const keepMeasure = canMeasureItemIn(item, line.unit);
+    const bothCountUnits =
+      units[line.unit]?.[0] === "count" && units[item.unit]?.[0] === "count";
+    changeStructure(
+      lines.map((entry) =>
+        entry.key === line.key
+          ? {
+              ...entry,
+              itemId: item.id,
+              unit: keepMeasure && !bothCountUnits ? line.unit : item.unit,
+              amount: keepMeasure ? line.amount : "",
+            }
+          : entry,
+      ),
+    );
   }
 
   function savePreset(kind, message) {
     const name = prompt(message);
     if (!name) return;
-    const packaging = kind === "packaging";
-    const presetLines = lines
-      .filter((line) => {
-        const item = items.find((entry) => entry.id === line.itemId);
-        return (item?.type === "packaging") === packaging;
-      })
-      .map(({ itemId, amount, unit }) => ({ itemId, amount, unit }));
-    save(saveRecipePreset(data, kind, { name, lines: presetLines }));
+    save(saveRecipePreset(data, kind, { name, lines: presetLines[kind] }));
   }
 
   return (
@@ -753,29 +921,30 @@ export function RecipeFields({
           </button>
         ))}
       </div>
-      {lines.map((l, index) => {
-        let result, err;
-        try {
-          result = lineCost({ ...l, amount: parseQuantity(l.amount) }, items);
-          total += result.cost;
-          if (items.find((item) => item.id === l.itemId)?.type === "packaging")
-            packagingTotal += result.cost;
-          else ingredientTotal += result.cost;
-        } catch (e) {
-          err = e.message;
-        }
+      {rows.map(({ line, item, details, error, hint }, index) => {
         const update = (patch) =>
-          setLines(lines.map((x, n) => (n === index ? { ...x, ...patch } : x)));
+          setLines(lines.map((entry, n) => (n === index ? { ...entry, ...patch } : entry)));
         return (
-          <div className="recipe-line" data-line key={l.key}>
+          <div className="recipe-line" data-line key={line.key}>
             <select
               name="itemId"
-              value={l.itemId}
-              onChange={(e) => update({ itemId: e.target.value })}
+              aria-label="Recipe ingredient or packaging"
+              value={line.itemId}
+              required
+              autoFocus={line.key === newLineKey && !line.itemId}
+              onChange={(event) => {
+                const selected = itemsById.get(event.target.value);
+                if (selected) changeLineItem(line, selected);
+              }}
             >
-              {items.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.name} {i.type === "packaging" ? "(packaging)" : ""}
+              {!item && (
+                <option value={line.itemId} disabled>
+                  {line.itemId ? "Item no longer in the catalog" : "Choose an item"}
+                </option>
+              )}
+              {items.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name} {entry.type === "packaging" ? "(packaging)" : ""}
                 </option>
               ))}
             </select>
@@ -785,15 +954,16 @@ export function RecipeFields({
                 name="quantity"
                 type="text"
                 inputMode="decimal"
-                value={l.amount}
-                onChange={(e) => update({ amount: e.target.value })}
+                value={line.amount}
+                onChange={(event) => update({ amount: event.target.value })}
                 placeholder="e.g. 1/2"
                 required
+                autoFocus={line.key === newLineKey && Boolean(line.itemId)}
               />
-              <UnitSelect
-                name="lineUnit"
-                value={l.unit}
-                onChange={(e) => update({ unit: e.target.value })}
+              <RecipeUnitSelect
+                item={item}
+                value={line.unit}
+                onChange={(event) => update({ unit: event.target.value })}
               />
               <button
                 type="button"
@@ -806,33 +976,27 @@ export function RecipeFields({
                 <Trash2 size={17} />
               </button>
             </div>
-            <small className={err ? "error" : "hint"}>
-              {err ||
-                `${money(result.cost)} used (${Number(result.needed.toFixed(3))} ${result.unit}) · ${result.packs} package(s) to buy (${money(result.purchase)})`}
+            <small className={error ? "error" : "hint"}>
+              {details
+                ? `${money(details.cost)} used (${Number(details.needed.toFixed(3))} ${details.unit === "cookie" && details.needed !== 1 ? "cookies" : details.unit}) · ${details.packs} package(s) to buy (${money(details.purchase)})`
+                : error || hint}
             </small>
           </div>
         );
       })}
       <RecipeIngredientEntry
+        items={items}
         foodTax={data.taxRates.food}
-        onSave={(fields) => addItem(onCreateIngredient(fields))}
-      >
-        <button
-          type="button"
-          className="secondary"
-          disabled={!items.length}
-          onClick={() => addItem(items[0])}
-        >
-          <Plus size={16} />
-          Add existing ingredient or packaging
-        </button>
-      </RecipeIngredientEntry>
+        createIngredient={onCreateIngredient}
+        onAdd={addItem}
+      />
       {!!lines.length && (
         <div className="preset-save-actions">
           <span>Reuse these lines in other recipes:</span>
           <button
             type="button"
             className="text-button"
+            disabled={!measurementsReady || !presetLines.component.length}
             onClick={() =>
               savePreset(
                 "component",
@@ -845,6 +1009,7 @@ export function RecipeFields({
           <button
             type="button"
             className="text-button"
+            disabled={!measurementsReady || !presetLines.packaging.length}
             onClick={() =>
               savePreset(
                 "packaging",
@@ -856,20 +1021,30 @@ export function RecipeFields({
           </button>
         </div>
       )}
-      <div className="cost-summary">
-        <span>
-          Ingredients <b>{money(ingredientTotal)}</b>
-        </span>
-        <span>
-          Packaging <b>{money(packagingTotal)}</b>
-        </span>
-        <span>
-          Materials total <b>{money(total)}</b>
-        </span>
-        <span>
-          Per portion <b>{yieldN > 0 ? money(total / yieldN) : "—"}</b>
-        </span>
-      </div>
+      {costsReady ? (
+        <div className="cost-summary">
+          <span>
+            Ingredients <b>{money(ingredientTotal)}</b>
+          </span>
+          <span>
+            Packaging <b>{money(packagingTotal)}</b>
+          </span>
+          <span>
+            Materials total <b>{money(materialsTotal)}</b>
+          </span>
+          <span>
+            Per portion{" "}
+            <b>{yieldN > 0 ? money(materialsTotal / yieldN) : "—"}</b>
+          </span>
+        </div>
+      ) : (
+        !!lines.length && (
+          <p className="hint" role="status">
+            Complete the recipe quantities, unit conversions, and purchase
+            prices to see the batch material cost.
+          </p>
+        )
+      )}
     </>
   );
 }
