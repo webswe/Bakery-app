@@ -5,7 +5,7 @@ import {
   consumeProductLots,
   restoreProductLots,
 } from "./productLots.js";
-import { lineCost, recipeCost } from "./costing.js";
+import { convertItem, lineCost, recipeCost, units } from "./costing.js";
 import { localDay } from "./dateUtils.js";
 const presets = [
   ["All-purpose flour", 120],
@@ -72,17 +72,71 @@ export function addPresets(data) {
     ],
   };
 }
-export function requirements(recipe, items) {
+const measurementFields = [
+  "gramsPerCup",
+  "gramsPerTbsp",
+  "gramsPerTsp",
+  "gramsPerEach",
+  "gramsPerCan",
+  "gramsPerStick",
+  "density",
+];
+
+function measurementProfile(preferred, fallback) {
+  return Object.fromEntries(
+    measurementFields.map((field) => [
+      field,
+      preferred[field] > 0 ? preferred[field] : fallback[field],
+    ]),
+  );
+}
+
+function inStockUnit(quantity, recorded, current) {
+  if (units[recorded.unit]?.[0] === units[current.unit]?.[0])
+    return convertItem(quantity, recorded.unit, current.unit);
+
+  // The snapshot defines the scale of archived measurements. Current
+  // inventory defines the scale of any newly selected purchase unit.
+  const grams = convertItem(
+    quantity,
+    recorded.unit,
+    "g",
+    measurementProfile(recorded, current),
+  );
+  return convertItem(
+    grams,
+    "g",
+    current.unit,
+    measurementProfile(current, recorded),
+  );
+}
+
+export function requirements(recipe, items, itemSnapshots = []) {
+  const currentItems = new Map(items.map((item) => [item.id, item]));
+  const recordedItems = new Map(
+    (itemSnapshots || []).filter(Boolean).map((item) => [item.id, item]),
+  );
   const result = {};
   for (const line of recipe.lines) {
-    const { needed } = lineCost(line, items);
-    result[line.itemId] = (result[line.itemId] || 0) + needed;
+    const current = currentItems.get(line.itemId);
+    if (!current) throw Error("Ingredient or packaging item is missing.");
+    const recorded = recordedItems.get(line.itemId) || current;
+    const { needed } = lineCost(line, [recorded]);
+    let quantity = needed;
+    if (recorded.unit !== current.unit) {
+      try {
+        quantity = inStockUnit(needed, recorded, current);
+      } catch (error) {
+        throw Error(`${current.name}: ${error.message}`);
+      }
+    }
+    result[line.itemId] = (result[line.itemId] || 0) + quantity;
   }
   return result;
 }
-export function availability(recipe, items) {
+export function availability(recipe, items, itemSnapshots) {
   try {
-    const needs = requirements(recipe, items);
+    const needs = requirements(recipe, items, itemSnapshots);
     if (!Object.keys(needs).length) throw Error("Recipe has no items");
     const batches = Math.max(
       0,
@@ -125,15 +179,7 @@ export function produce(
         (item) => itemSnapshots.find((snap) => snap.id === item.id) || item,
       )
     : data.items;
-  const availabilityItems = itemSnapshots?.length
-    ? data.items.map((item) => ({
-        ...item,
-        ...(itemSnapshots.find((snap) => snap.id === item.id) || {}),
-        stock: item.stock,
-        needsPrice: item.needsPrice,
-      }))
-    : data.items;
-  const a = availability(r, availabilityItems);
+  const a = availability(r, data.items, itemSnapshots);
   if (a.error) throw Error(a.error);
   if (a.batches < batches)
     throw Error("Insufficient ingredients or packaging.");

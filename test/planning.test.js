@@ -6,6 +6,7 @@ import {
   quoteCalculation,
   saveQuote,
   savePlan,
+  previewPlan,
   completePlan,
   inventoryForecast,
 } from "../src/planning.js";
@@ -366,4 +367,62 @@ test("legacy mismatched snapshots are repaired and order-linked plans keep the o
     original.productionPlans[0].recipeSnapshot,
   );
   assert.equal(moved.productionPlans[0].orderId, "order");
+});
+
+test("plans forecast and consume current stock units using frozen recipe measurements", () => {
+  const date = "2026-10-27";
+  const data = savePlan(
+    fixture(),
+    { recipeId: "dessert", batches: 1, date },
+    "task",
+  );
+  const current = {
+    ...data,
+    items: [
+      {
+        ...data.items[0],
+        unit: "g",
+        amount: 400,
+        stock: 794,
+        gramsPerCan: null,
+      },
+      data.items[1],
+    ],
+    inventoryLots: [
+      { id: "milk-lot", itemId: "milk", remaining: 794, unit: "g" },
+    ],
+  };
+  const milk = inventoryForecast(current, date).items[0];
+  assert.equal(milk.needed, 397);
+  assert.equal(milk.remaining, 397);
+  const completed = completePlan(current, "task");
+  assert.equal(completed.items[0].stock, 397);
+  assert.equal(completed.inventoryLots[0].remaining, 397);
+  assert.equal(completed.products.dessert.value, 20);
+  assert.equal(
+    completed.productionPlans[0].recipeSnapshot.items[0].unit,
+    "can",
+  );
+
+  const lowStock = {
+    ...current,
+    items: [{ ...current.items[0], stock: 300 }, current.items[1]],
+  };
+  assert.equal(inventoryForecast(lowStock, date).items[0].shortage, 97);
+  assert.throws(() => completePlan(lowStock, "task"), /Insufficient/);
+});
+
+test("a production preview replaces an edited task and leaves saved plans alone", () => {
+  const date = "2026-10-27";
+  const input = { recipeId: "dessert", batches: 1, date };
+  const data = savePlan(fixture(), input, "task");
+  const baseline = structuredClone(data);
+  const added = previewPlan(data, input);
+  assert.equal(added.portions, 10);
+  assert.equal(added.shortages.find((line) => line.id === "box").shortage, 5);
+  const moved = previewPlan(data, { ...input, date: "2026-10-28" }, "task");
+  assert.equal(moved.portions, 10);
+  assert.deepEqual(moved.shortages, []);
+  assert.equal(moved.incomplete, false);
+  assert.deepEqual(data, baseline);
 });
