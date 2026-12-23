@@ -56,3 +56,25 @@
     width: 90px;
   }
 }
+
+@media screen {
+  .production-preview {
+    padding: 12px 14px;
+    border: 1px solid var(--interface-line);
+    border-radius: 8px;
+    background: var(--interface-active);
+  }
+
+  .production-preview p {
+    margin: 4px 0 0;
+  }
+
+  .production-preview > .error {
+    color: #963b2e;
+  }
+
+  .production-preview ul {
+    margin: 8px 0 0;
+    padding-inline-start: 20px;
+  }
+}

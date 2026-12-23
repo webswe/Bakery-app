@@ -278,15 +278,7 @@ export function inventoryForecast(data, through = localDate()) {
       const recipe = productionRecipe(p, data.recipes);
       if (!recipe || !recipe.lines.length)
         throw Error("Recipe is missing or empty");
-      const snapshotItems = snapshot?.items?.filter(Boolean);
-      const planningItems = snapshotItems?.length
-        ? data.items.map((item) => ({
-            ...item,
-            ...(snapshotItems.find((snap) => snap.id === item.id) || {}),
-            stock: item.stock,
-          }))
-        : data.items;
-      const needs = requirements(recipe, planningItems);
+      const needs = requirements(recipe, data.items, snapshot?.items);
       for (const [id, n] of Object.entries(needs)) {
         const item = data.items.find((i) => i.id === id);
         const d = demand[id] || { needed: 0, shortageDate: null };
@@ -314,4 +306,19 @@ export function inventoryForecast(data, through = localDate()) {
     };
   });
   return { items, errors, plans };
+}
+
+export function previewPlan(data, input, id) {
+  const previewId = id || crypto.randomUUID();
+  const proposed = savePlan(data, input, previewId);
+  const preview = proposed.productionPlans.find(
+    (plan) => plan.id === previewId,
+  );
+  const recipe = productionRecipe(preview, data.recipes);
+  const forecast = inventoryForecast(proposed, preview.date);
+  return {
+    portions: recipe.yield * preview.batches,
+    shortages: forecast.items.filter((item) => item.shortage > 1e-9),
+    incomplete: forecast.errors.length > 0,
+  };
 }

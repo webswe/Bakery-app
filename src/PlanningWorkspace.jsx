@@ -16,6 +16,7 @@ import {
   quoteCalculation,
   saveQuote,
   savePlan,
+  previewPlan,
   completePlan,
 } from "./planning.js";
 import { checklistSteps, toggleChecklist } from "./business.js";
@@ -66,7 +67,7 @@ export default function PlanningWorkspace({
         </div>
       )}
       {tab === "Inventory dashboard" ? (
-        <InventoryDashboard data={data} open={open} />
+        <InventoryDashboard data={data} open={open} initialDay={context.day} />
       ) : tab === "Quotes" ? (
         <QuoteStudio
           data={data}
@@ -87,8 +88,8 @@ export default function PlanningWorkspace({
   );
 }
 
-function InventoryDashboard({ data, open }) {
-  const [through, setThrough] = useState(nextWeek),
+function InventoryDashboard({ data, open, initialDay }) {
+  const [through, setThrough] = useState(() => initialDay || nextWeek()),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState(
       () =>
@@ -825,6 +826,22 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
     data.orders.find((order) => order.id === editingTask.orderId);
   const targetDay = editing ? editDay : day;
   const plans = data.productionPlans.filter((p) => p.date === day);
+  const editorOpen = Boolean(editing) || showAdd || !plans.length;
+  const draftPreview = useMemo(() => {
+    if (
+      !editorOpen ||
+      !targetDay ||
+      !recipeId ||
+      !Number.isSafeInteger(Number(batches)) ||
+      !(Number(batches) > 0)
+    )
+      return null;
+    try {
+      return previewPlan(data, { date: targetDay, recipeId, batches }, editing);
+    } catch (error) {
+      return { error: error.message };
+    }
+  }, [editorOpen, targetDay, recipeId, batches, data, editing]);
   const linkedTasks = orderId
     ? plans.filter((plan) => plan.orderId === orderId)
     : [];
@@ -954,7 +971,7 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
           className="panel planning-form production-editor"
           ref={editorRef}
           tabIndex={-1}
-          open={!!editing || showAdd || !plans.length}
+          open={editorOpen}
           onToggle={(event) => {
             if (!editing) setShowAdd(event.currentTarget.open);
           }}
@@ -1023,6 +1040,38 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
                 required
               />
             </label>
+            {draftPreview && (
+              <div className="production-preview" role="status">
+                {draftPreview.error ? (
+                  <p className="error">{draftPreview.error}</p>
+                ) : (
+                  <>
+                    <strong>{draftPreview.portions} portions</strong>
+                    <p>
+                      {draftPreview.incomplete
+                        ? `Stock forecast incomplete through ${targetDay}.`
+                        : draftPreview.shortages.length === 0
+                          ? `Stock covers pending tasks through ${targetDay}.`
+                          : `${draftPreview.shortages.length} items short through ${targetDay}.`}
+                    </p>
+                    {draftPreview.shortages.length > 0 && (
+                      <ul>
+                        {draftPreview.shortages.slice(0, 4).map((item) => (
+                          <li key={item.id}>
+                            {item.name} · {qty(item.shortage)} {item.unit} short
+                          </li>
+                        ))}
+                        {draftPreview.shortages.length > 4 && (
+                          <li>
+                            {draftPreview.shortages.length - 4} more items
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             <label>
               Kitchen notes
               <textarea
@@ -1086,6 +1135,14 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
           onClick={() => navigate("Shopping list", { day: day || localDate() })}
         >
           Shopping list through this date
+        </button>
+        <button
+          className="secondary"
+          onClick={() =>
+            navigate("Inventory dashboard", { day: day || localDate() })
+          }
+        >
+          Review stock forecast
         </button>
         <button
           className="secondary"
@@ -1220,8 +1277,8 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
       </div>
       {!plans.length && (
         <div className="panel empty">
-          <h3>Room for something sweet</h3>
-          <p>Add your first dessert batch for this date.</p>
+          <h3>No production planned</h3>
+          <p>Add a batch for this date.</p>
         </div>
       )}
     </>
