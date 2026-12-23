@@ -311,7 +311,9 @@ export function inventoryForecast(data, through = localDate()) {
 export function previewPlan(data, input, id) {
   const previewId = id || crypto.randomUUID();
   const proposed = savePlan(data, input, previewId);
-  const preview = proposed.productionPlans.find((plan) => plan.id === previewId);
+  const preview = proposed.productionPlans.find(
+    (plan) => plan.id === previewId,
+  );
   const recipe = productionRecipe(preview, data.recipes);
   const forecast = inventoryForecast(proposed, preview.date);
   return {

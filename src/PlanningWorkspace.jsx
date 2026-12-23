@@ -1062,7 +1062,9 @@ function DailyPlanner({ data, act, initialDay, orderId, navigate }) {
                           </li>
                         ))}
                         {draftPreview.shortages.length > 4 && (
-                          <li>{draftPreview.shortages.length - 4} more items</li>
+                          <li>
+                            {draftPreview.shortages.length - 4} more items
+                          </li>
                         )}
                       </ul>
                     )}
