@@ -106,6 +106,9 @@ test("shopping combines production and safety stock, estimates whole packages, f
   assert.equal(list.rows[0].packages, 1);
   assert.equal(list.rows[0].estimate, 4);
   assert.equal(list.rows[0].supplier, "Dairy");
+  assert.ok(list.rows[0].minimumStockNeed > 0);
+  const production = shoppingList(d, "2026-10-28", { includeMinimum: false });
+  assert.deepEqual(production.rows, []);
   d.items[0].needsPrice = true;
   assert.equal(shoppingList(d, "2026-10-28").rows[0].estimate, null);
   assert.equal(stockAlerts(d, "2026-10-27").length, 1);

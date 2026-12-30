@@ -735,6 +735,7 @@ export function readRoute(hash = "") {
       quoteId: params.get("quote") || "",
       orderId: params.get("order") || "",
       customerId: params.get("customer") || "",
+      ...(params.has("purchase") && { purchaseOrderId: params.get("purchase") }),
       ...handoffContext({
         recipeId: params.get("recipe"),
         portions: params.get("portions"),
@@ -750,6 +751,7 @@ export function routeHash(page, context = {}) {
   if (context.quoteId) params.set("quote", context.quoteId);
   if (context.orderId) params.set("order", context.orderId);
   if (context.customerId) params.set("customer", context.customerId);
+  if (context.purchaseOrderId) params.set("purchase", context.purchaseOrderId);
   const handoff = handoffContext(context);
   if (handoff.recipeId) params.set("recipe", handoff.recipeId);
   if (handoff.portions) params.set("portions", String(handoff.portions));

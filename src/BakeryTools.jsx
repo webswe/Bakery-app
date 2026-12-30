@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   shoppingList,
   stockAlerts,
@@ -7,7 +7,7 @@ import {
 } from "./business.js";
 import { localDate } from "./planning.js";
 import { readBackups, unreadableWorkspaceKey } from "./backupStorage.js";
-import { readOptionalStorage } from "./optionalWorkspaceStorage.js";
+import { readOptionalStorage, writeOptionalStorage } from "./optionalWorkspaceStorage.js";
 import OrderQueueWorkspace from "./OrderQueueWorkspace.jsx";
 import PrintAction from "./PrintAction.jsx";
 import {
@@ -15,6 +15,7 @@ import {
   removeScalingPreset,
   savePurchaseOrder,
   saveScalingPreset,
+  setPurchaseOrderItemChecked,
 } from "./ownerFeatures.js";
 import { downloadBlob, money } from "./uiFormatters.js";
 const qty = (n) => Number(n.toFixed(3));
@@ -53,7 +54,13 @@ export default function BakeryTools({
           context={context}
         />
       ) : page === "Shopping list" ? (
-        <Shopping data={data} act={act} initialDay={context.day} />
+        <Shopping
+          data={data}
+          act={act}
+          navigate={navigate}
+          initialDay={context.day}
+          purchaseOrderId={context.purchaseOrderId}
+        />
       ) : page === "Waste & expiry" ? (
         <Waste data={data} act={act} open={open} />
       ) : page === "Recipe scaling" ? (
@@ -64,23 +71,61 @@ export default function BakeryTools({
     </div>
   );
 }
-function Shopping({ data, act, initialDay }) {
+function Shopping({ data, act, navigate, initialDay, purchaseOrderId }) {
   const [day, setDay] = useState(() => initialDay || localDate()),
-    [checked, setChecked] = useState({});
-  const list = shoppingList(data, day || localDate());
+    [checked, setChecked] = useState({}),
+    [includeMinimum, setIncludeMinimum] = useState(
+      () => readOptionalStorage(localStorage, "bakery-ledger-shop-minimum") !== "false",
+    );
+  const savedOrder = (data.purchaseOrders || []).find(
+    (order) => order.id === purchaseOrderId,
+  );
+  const through = savedOrder?.throughDate || day || localDate();
+  const list = useMemo(
+    () =>
+      savedOrder
+        ? { rows: savedOrder.rows, errors: savedOrder.forecastErrors || [] }
+        : shoppingList(data, through, { includeMinimum }),
+    [data, through, includeMinimum, savedOrder],
+  );
+  const checkedIds = new Set(
+    savedOrder ? savedOrder.checkedItemIds : Object.keys(checked).filter((id) => checked[id]),
+  );
+  const checkedCount = list.rows.filter((item) => checkedIds.has(item.id)).length;
   const suppliers = [...new Set(list.rows.map((i) => i.supplier))].sort();
   const estimatedTotal = list.rows.reduce(
     (sum, item) => sum + (item.estimate || 0),
     0,
   );
   const unpricedCount = list.rows.filter(
-    (item) => item.estimate === null,
+    (item) => item.estimate == null,
   ).length;
   const profile = data.businessProfile || {};
+  function saveList() {
+    let order;
+    if (
+      act(() => {
+        const next = savePurchaseOrder(data, through, list.rows, {
+          checkedItemIds: [...checkedIds],
+          forecastErrors: list.errors,
+        });
+        order = next.purchaseOrders.at(-1);
+        return next;
+      })
+    )
+      navigate("Shopping list", { purchaseOrderId: order.id });
+  }
+  function checkItem(id, isChecked) {
+    if (savedOrder) {
+      act(() => setPurchaseOrderItemChecked(data, savedOrder.id, id, isChecked));
+    } else {
+      setChecked((previous) => ({ ...previous, [id]: isChecked }));
+    }
+  }
   const csv = () => {
     const cell = (v) => '"' + String(v).replaceAll('"', '""') + '"';
     downloadBlob(
-      "bakery-shopping-" + day + ".csv",
+      `${savedOrder ? "bakery-purchase-order" : "bakery-shopping"}-${through}.csv`,
       [
         ["Supplier", "Item", "Packages", "Quantity", "Unit", "Estimated cost"],
         ...list.rows.map((i) => [
@@ -97,40 +142,66 @@ function Shopping({ data, act, initialDay }) {
       "text/csv",
     );
   };
+  if (purchaseOrderId && !savedOrder)
+    return (
+      <section className="panel empty">
+        <h2>Saved purchase order unavailable</h2>
+        <button className="secondary" onClick={() => navigate("Purchase orders")}>
+          View purchase orders
+        </button>
+      </section>
+    );
   return (
     <div className="shopping-workspace">
       <div className="planning-toolbar no-print">
-        <div>
-          <h2>Your supplier shopping list</h2>
-          <p>
-            Buy enough for pending batches and to keep your minimum stock after
-            production. Marking a row does not receive inventory.
-          </p>
-        </div>
-        <label>
-          Shopping through
-          <input
-            type="date"
-            required
-            value={day}
-            onChange={(e) => {
-              setDay(e.target.value);
-              setChecked({});
-            }}
-          />
-        </label>
+        {savedOrder ? (
+          <div>
+            <h2>Saved purchase order</h2>
+            <p>Plan through {through}</p>
+          </div>
+        ) : (
+          <>
+            <label>
+              Shopping through
+              <input
+                type="date"
+                required
+                value={day}
+                onChange={(event) => {
+                  setDay(event.target.value);
+                  setChecked({});
+                }}
+              />
+            </label>
+            <label>
+              Purchases to include
+              <select
+                value={includeMinimum ? "stock" : "production"}
+                onChange={(event) => {
+                  const next = event.target.value === "stock";
+                  setIncludeMinimum(next);
+                  setChecked({});
+                  writeOptionalStorage(localStorage, "bakery-ledger-shop-minimum", String(next));
+                }}
+              >
+                <option value="stock">Production and minimum stock</option>
+                <option value="production">Production only</option>
+              </select>
+            </label>
+          </>
+        )}
       </div>
       <header className="shopping-print-header print-only">
         <div>
           <span className="shopping-print-brand">
             {profile.name || "My Bakery"}
           </span>
-          <h1>Supplier Shopping List</h1>
+          <h1>{savedOrder ? "Supplier Purchase Order" : "Supplier Shopping List"}</h1>
           <p>{[profile.address, profile.phone].filter(Boolean).join(" · ")}</p>
         </div>
         <dl>
           <dt>Plan through</dt>
-          <dd>{day}</dd>
+          <dd>{through}</dd>
           <dt>Printed</dt>
           <dd>{localDate()}</dd>
         </dl>
@@ -141,17 +212,30 @@ function Shopping({ data, act, initialDay }) {
         </p>
       ))}
       <div className="planning-actions no-print">
-        <button
-          className="primary"
-          onClick={() => act(() => savePurchaseOrder(data, day, list.rows))}
-        >
-          Save purchase order
-        </button>
+        {savedOrder ? (
+          <>
+            <button className="secondary" onClick={() => navigate("Purchase orders")}>
+              Purchase orders
+            </button>
+            <button className="secondary" onClick={() => navigate("Shopping list", { day: through })}>
+              Current shopping list
+            </button>
+          </>
+        ) : (
+          <button className="primary" disabled={!day || !list.rows.length} onClick={saveList}>
+            Save purchase order
+          </button>
+        )}
         <button className="secondary" onClick={csv}>
           Export CSV
         </button>
         <PrintAction className="secondary">Preview list</PrintAction>
       </div>
+      {!!list.rows.length && (
+        <p className="shopping-check-status no-print" role="status">
+          {checkedCount} of {list.rows.length} checked
+        </p>
+      )}
       <section className="shopping-summary">
         <div>
           <span>Suppliers</span>
@@ -162,7 +246,7 @@ function Shopping({ data, act, initialDay }) {
           <b>{list.rows.length}</b>
         </div>
         <div>
-          <span>Estimated total</span>
+          <span>{unpricedCount ? "Priced subtotal" : "Estimated total"}</span>
           <b>{money(estimatedTotal)}</b>
         </div>
         <div>
@@ -191,16 +275,22 @@ function Shopping({ data, act, initialDay }) {
                 <label className="shopping-check">
                   <input
                     type="checkbox"
-                    checked={!!checked[i.id]}
-                    onChange={() =>
-                      setChecked({ ...checked, [i.id]: !checked[i.id] })
-                    }
+                    checked={checkedIds.has(i.id)}
+                    onChange={(event) => checkItem(i.id, event.target.checked)}
                   />
                   <span>
                     {i.name}
                     <small className="no-print">
-                      {i.packages} package(s) · {qty(i.buyQuantity)} {i.unit}
+                      {i.packages} {i.packages === 1 ? "package" : "packages"} · {qty(i.buyQuantity)} {i.unit}
                     </small>
+                    {!savedOrder && (
+                      <small className="no-print">
+                        {[
+                          i.shortage > 1e-9 && `${qty(i.shortage)} ${i.unit} for production`,
+                          i.minimumStockNeed > 1e-9 && `${qty(i.minimumStockNeed)} ${i.unit} to reach minimum stock`,
+                        ].filter(Boolean).join(" · ")}
+                      </small>
+                    )}
                   </span>
                 </label>
                 <span className="shopping-packages">{i.packages}</span>
@@ -208,7 +298,7 @@ function Shopping({ data, act, initialDay }) {
                   {qty(i.buyQuantity)} {i.unit}
                 </span>
                 <b>
-                  {i.estimate === null ? "Price needed" : money(i.estimate)}
+                  {i.estimate == null ? "Price needed" : money(i.estimate)}
                 </b>
               </div>
             ))}
@@ -216,8 +306,11 @@ function Shopping({ data, act, initialDay }) {
       ))}
       {!list.rows.length && (
         <p className="panel empty">
-          Stock covers your production plans and minimum levels through this
-          date.
+          {list.errors.length
+            ? "Resolve the forecast errors to check remaining purchases."
+            : includeMinimum
+              ? "Stock covers production and minimum levels through this date."
+              : "Stock covers production through this date."}
         </p>
       )}
       {!!list.rows.length && (
@@ -236,7 +329,7 @@ function Shopping({ data, act, initialDay }) {
           </p>
         </footer>
       )}
-      {!!data.purchaseOrders.length && (
+      {!savedOrder && !!data.purchaseOrders.length && (
         <section className="panel planning-form no-print">
           <h2>Saved supplier orders</h2>
           <p>
@@ -259,6 +352,14 @@ function Shopping({ data, act, initialDay }) {
                 </span>
                 <span>
                   <b>{money(order.estimatedTotal)}</b>
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      navigate("Shopping list", { purchaseOrderId: order.id })
+                    }
+                  >
+                    Open list
+                  </button>
                   <button
                     className="text-button"
                     onClick={() => {

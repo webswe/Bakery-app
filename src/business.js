@@ -207,17 +207,18 @@ export function updateOrder(data, id, action, input = {}) {
     orders: next.orders.map((x) => (x.id === id ? { ...x, ...patch } : x)),
   };
 }
-export function shoppingList(data, through) {
+export function shoppingList(data, through, { includeMinimum = true } = {}) {
   const f = inventoryForecast(data, through);
   const rows = f.items
     .map((i) => {
-      const minimum = Number(i.minStock) || 0;
+      const minimum = includeMinimum ? Math.max(0, Number(i.minStock) || 0) : 0;
       const needed = Math.max(0, i.needed + minimum - i.stock);
       const packages = Math.max(0, Math.ceil(needed / i.amount - 1e-9));
       return {
         ...i,
         packages,
         buyQuantity: packages * i.amount,
+        minimumStockNeed: Math.max(0, needed - i.shortage),
         estimate: i.needsPrice ? null : packages * purchaseTax(i).total,
         supplier: i.supplier?.trim() || "Unassigned supplier",
       };
