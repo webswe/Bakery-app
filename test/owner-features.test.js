@@ -146,7 +146,9 @@ test("checking a legacy purchase order preserves its frozen lines and current in
   ];
   const data = {
     items: [{ id: "flour", name: "Bread flour", stock: 300 }],
-    purchaseOrders: [{ id: "order", rows, status: "ordered", estimatedTotal: 6 }],
+    purchaseOrders: [
+      { id: "order", rows, status: "ordered", estimatedTotal: 6 },
+    ],
   };
   const first = setPurchaseOrderItemChecked(data, "order", "flour", true);
   assert.deepEqual(first.purchaseOrders[0].checkedItemIds, ["flour"]);

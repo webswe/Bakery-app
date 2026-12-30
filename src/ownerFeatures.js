@@ -248,7 +248,9 @@ export function savePurchaseOrder(
     throughDate,
     status: "draft",
     rows: structuredClone(rows),
-    checkedItemIds: rows.filter((row) => checkedItemIds.includes(row.id)).map((row) => row.id),
+    checkedItemIds: rows
+      .filter((row) => checkedItemIds.includes(row.id))
+      .map((row) => row.id),
     forecastErrors: structuredClone(forecastErrors),
     estimatedTotal: rows.reduce((sum, row) => sum + (row.estimate || 0), 0),
   };

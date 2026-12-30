@@ -735,7 +735,9 @@ export function readRoute(hash = "") {
       quoteId: params.get("quote") || "",
       orderId: params.get("order") || "",
       customerId: params.get("customer") || "",
-      ...(params.has("purchase") && { purchaseOrderId: params.get("purchase") }),
+      ...(params.has("purchase") && {
+        purchaseOrderId: params.get("purchase"),
+      }),
       ...handoffContext({
         recipeId: params.get("recipe"),
         portions: params.get("portions"),

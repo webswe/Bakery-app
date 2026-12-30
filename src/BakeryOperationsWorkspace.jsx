@@ -923,7 +923,8 @@ function PurchaseOrders({ data, save, navigate }) {
             <p>
               {order.rows.length} {order.rows.length === 1 ? "item" : "items"} ·{" "}
               {money(order.estimatedTotal)}
-              {order.rows.some((row) => row.estimate == null) && " priced subtotal"}
+              {order.rows.some((row) => row.estimate == null) &&
+                " priced subtotal"}
             </p>
           </div>
           <div className="purchase-order-actions">
@@ -935,29 +936,29 @@ function PurchaseOrders({ data, save, navigate }) {
             >
               Open list
             </button>
-          <select
-            aria-label={`Order status for plan through ${order.throughDate}`}
-            value={order.status || "draft"}
-            onChange={(event) =>
-              save({
-                ...data,
-                purchaseOrders: data.purchaseOrders.map((entry) =>
-                  entry.id === order.id
-                    ? {
-                        ...entry,
-                        status: event.target.value,
-                        updatedAt: new Date().toISOString(),
-                      }
-                    : entry,
-                ),
-              })
-            }
-          >
-            <option value="draft">Draft</option>
-            <option value="ordered">Ordered</option>
-            <option value="received">Received</option>
-            <option value="closed">Closed</option>
-          </select>
+            <select
+              aria-label={`Order status for plan through ${order.throughDate}`}
+              value={order.status || "draft"}
+              onChange={(event) =>
+                save({
+                  ...data,
+                  purchaseOrders: data.purchaseOrders.map((entry) =>
+                    entry.id === order.id
+                      ? {
+                          ...entry,
+                          status: event.target.value,
+                          updatedAt: new Date().toISOString(),
+                        }
+                      : entry,
+                  ),
+                })
+              }
+            >
+              <option value="draft">Draft</option>
+              <option value="ordered">Ordered</option>
+              <option value="received">Received</option>
+              <option value="closed">Closed</option>
+            </select>
           </div>
         </section>
       ))}
