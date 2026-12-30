@@ -7,6 +7,7 @@ import {
   priceChanges,
   recordActualYield,
   savePurchaseOrder,
+  setPurchaseOrderItemChecked,
   saveSeasonalPlan,
   togglePackingStep,
 } from "../src/ownerFeatures.js";
@@ -136,4 +137,25 @@ test("packing, actual yield and seasonal targets remain on their source records"
     { supplier: "Dairy", estimate: 12 },
   ]);
   assert.equal(data.purchaseOrders[0].estimatedTotal, 12);
+});
+
+test("checking a legacy purchase order preserves its frozen lines and current inventory", () => {
+  const rows = [
+    { id: "flour", name: "Bread flour", estimate: 6 },
+    { id: "butter", name: "Butter", estimate: null },
+  ];
+  const data = {
+    items: [{ id: "flour", name: "Bread flour", stock: 300 }],
+    purchaseOrders: [
+      { id: "order", rows, status: "ordered", estimatedTotal: 6 },
+    ],
+  };
+  const first = setPurchaseOrderItemChecked(data, "order", "flour", true);
+  assert.deepEqual(first.purchaseOrders[0].checkedItemIds, ["flour"]);
+  assert.equal(first.purchaseOrders[0].rows, rows);
+  assert.equal(first.purchaseOrders[0].status, "ordered");
+  assert.equal(first.items, data.items);
+  assert.equal(data.purchaseOrders[0].checkedItemIds, undefined);
+  const next = setPurchaseOrderItemChecked(first, "order", "flour", false);
+  assert.deepEqual(next.purchaseOrders[0].checkedItemIds, []);
 });

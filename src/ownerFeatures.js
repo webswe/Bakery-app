@@ -234,7 +234,12 @@ export function removeScalingPreset(data, id) {
   };
 }
 
-export function savePurchaseOrder(data, throughDate, rows) {
+export function savePurchaseOrder(
+  data,
+  throughDate,
+  rows,
+  { checkedItemIds = [], forecastErrors = [] } = {},
+) {
   validDate(throughDate);
   if (!rows.length) throw Error("The shopping list is empty.");
   const order = {
@@ -243,9 +248,31 @@ export function savePurchaseOrder(data, throughDate, rows) {
     throughDate,
     status: "draft",
     rows: structuredClone(rows),
+    checkedItemIds: rows
+      .filter((row) => checkedItemIds.includes(row.id))
+      .map((row) => row.id),
+    forecastErrors: structuredClone(forecastErrors),
     estimatedTotal: rows.reduce((sum, row) => sum + (row.estimate || 0), 0),
   };
   return { ...data, purchaseOrders: [...(data.purchaseOrders || []), order] };
+}
+
+export function setPurchaseOrderItemChecked(data, orderId, itemId, checked) {
+  const orders = data.purchaseOrders || [];
+  const order = orders.find((entry) => entry.id === orderId);
+  if (!order?.rows.some((row) => row.id === itemId))
+    throw Error("The saved purchase order item was not found.");
+  const checkedItemIds = new Set(order.checkedItemIds || []);
+  if (checked) checkedItemIds.add(itemId);
+  else checkedItemIds.delete(itemId);
+  return {
+    ...data,
+    purchaseOrders: orders.map((entry) =>
+      entry.id === orderId
+        ? { ...entry, checkedItemIds: [...checkedItemIds] }
+        : entry,
+    ),
+  };
 }
 
 export function removePurchaseOrder(data, id) {

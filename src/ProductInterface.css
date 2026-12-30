@@ -807,6 +807,35 @@
     fill: #ba874e;
   }
 
+  .purchase-order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .purchase-order-actions select {
+    min-height: var(--control-height);
+    max-width: 100%;
+    padding: 6px 9px;
+    border: 1px solid var(--interface-line);
+    border-radius: 8px;
+    color: var(--interface-ink);
+    background: var(--interface-surface);
+  }
+
+  .shopping-check-status {
+    color: var(--interface-muted);
+    font-size: var(--type-label);
+    font-weight: 600;
+  }
+
+  .shopping-check small,
+  .shopping-summary span {
+    color: var(--interface-muted);
+    font-size: var(--type-label);
+  }
+
   .catalog-toolbar {
     justify-content: space-between;
   }
