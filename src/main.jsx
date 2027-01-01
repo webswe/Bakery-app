@@ -646,12 +646,17 @@ function App() {
   }
   useEffect(() => {
     if (modal) {
-      modalDialog.current?.querySelector("button")?.focus({ preventScroll: true });
+      modalDialog.current
+        ?.querySelector("button")
+        ?.focus({ preventScroll: true });
     } else if (returnFocus.current) {
       const previous = returnFocus.current;
       returnFocus.current = null;
       const fallback = document.getElementById("workspace-title");
-      (previous.isConnected && previous !== document.body ? previous : fallback)?.focus({
+      (previous.isConnected && previous !== document.body
+        ? previous
+        : fallback
+      )?.focus({
         preventScroll: true,
       });
     }

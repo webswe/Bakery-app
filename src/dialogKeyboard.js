@@ -10,7 +10,9 @@ export function handleDialogKey(event, close) {
   }
   if (event.key !== "Tab") return;
   const dialog = event.currentTarget;
-  const focusable = Array.from(dialog.querySelectorAll(focusableSelector)).filter(
+  const focusable = Array.from(
+    dialog.querySelectorAll(focusableSelector),
+  ).filter(
     (field) =>
       field.tabIndex >= 0 &&
       !field.matches(":disabled") &&
