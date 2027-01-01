@@ -1,4 +1,4 @@
-import { directSaleTotals, purchaseTax } from "./taxation.js";
+import { purchaseTax } from "./taxation.js";
 import {
   clearInventoryStock,
   receiveInventory,
@@ -11,67 +11,70 @@ import {
   removeAccidentalProductLot,
   finishedProductAlerts,
 } from "./productLots.js";
-import React, { useDeferredValue, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { addPresets, availability, produce, fullCost } from "./operations.js";
-import { recipeSaleDetails } from "./recipePricing.js";
+import { reviewSaleCart, saleOptions } from "./saleCart.js";
 import { localDay, money } from "./uiFormatters.js";
-export function SaleFields({ data }) {
+function newSaleLine(recipeId = "") {
+  return { id: crypto.randomUUID(), recipeId, units: "1", discount: "" };
+}
+
+export function SaleFields({ data, navigate, onValidityChange }) {
+  const options = useMemo(
+    () => saleOptions(data.recipes, data.products),
+    [data.recipes, data.products],
+  );
+  const firstAvailable = options.find((option) => option.available > 0);
   const [lines, setLines] = useState(() => [
-      {
-        id: crypto.randomUUID(),
-        recipeId: data.recipes[0]?.id || "",
-        units: 1,
-        discount: 0,
-      },
+      newSaleLine(firstAvailable?.recipe.id),
     ]),
     [rate, setRate] = useState(data.salesTaxRate ?? 0),
     [customerId, setCustomerId] = useState(""),
     [customerName, setCustomerName] = useState(""),
     [orderType, setOrderType] = useState("Walk-in sale"),
     [paymentStatus, setPaymentStatus] = useState("paid");
-  const rows = lines.map((line) => {
-    const recipe = data.recipes.find((entry) => entry.id === line.recipeId);
-    const sale = recipeSaleDetails(recipe);
-    const stock = data.products[recipe?.id]?.quantity || 0;
-    const quantity = (Number(line.units) || 0) * sale.quantity;
-    let totals;
-    try {
-      totals = directSaleTotals(
-        recipe?.price || 0,
-        quantity,
-        line.discount,
-        rate,
-      );
-    } catch {
-      totals = { subtotal: 0, discount: 0, net: 0, tax: 0, total: 0 };
-    }
-    return { ...line, recipe, sale, stock, quantity, totals };
-  });
-  const totals = rows.reduce(
-    (sum, row) => ({
-      subtotal: sum.subtotal + row.totals.subtotal,
-      discount: sum.discount + row.totals.discount,
-      net: sum.net + row.totals.net,
-      tax: sum.tax + row.totals.tax,
-      total: sum.total + row.totals.total,
-    }),
-    { subtotal: 0, discount: 0, net: 0, tax: 0, total: 0 },
+  const { rows, reserved, totals, rateError } = reviewSaleCart(
+    options,
+    lines,
+    rate,
   );
+  const ready = Boolean(totals);
+  const unusedStock = options.some(
+    (option) => option.available > (reserved.get(option.recipe.id) || 0),
+  );
+  useEffect(() => {
+    onValidityChange(ready);
+  }, [ready, onValidityChange]);
+
   const patchLine = (id, patch) =>
     setLines((current) =>
       current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
     );
+  if (!firstAvailable)
+    return (
+      <div className="panel empty">
+        <h3>
+          {options.length ? "No desserts ready to sell" : "Add a recipe first"}
+        </h3>
+        <p>
+          {options.length
+            ? "Record a completed batch to add finished stock."
+            : "Save a recipe and record a batch before making a sale."}
+        </p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => navigate(options.length ? "Daily planner" : "Recipes")}
+        >
+          {options.length ? "Open Daily Planner" : "Open Recipes"}
+        </button>
+      </div>
+    );
   return (
     <>
       <section className="sale-entry-section">
-        <div className="sale-entry-heading">
-          <span>1</span>
-          <div>
-            <h3>Items and price</h3>
-            <p>Choose what left the bakery and confirm the total.</p>
-          </div>
-        </div>
+        <h3>Items and price</h3>
         <div className="sale-cart-lines">
           {rows.map((row, index) => (
             <div className="sale-cart-line" key={row.id}>
@@ -95,35 +98,48 @@ export function SaleFields({ data }) {
                 Dessert
                 <select
                   value={row.recipeId}
+                  autoFocus={index > 0 && !row.recipeId}
                   onChange={(event) =>
                     patchLine(row.id, {
                       recipeId: event.target.value,
-                      units: 1,
-                      discount: 0,
+                      units: "1",
+                      discount: "",
                     })
                   }
                   required
                 >
-                  {data.recipes.map((recipe) => (
-                    <option key={recipe.id} value={recipe.id}>
-                      {recipe.name} · {data.products[recipe.id]?.quantity || 0}{" "}
-                      available
-                    </option>
-                  ))}
+                  <option value="" disabled>
+                    Choose a dessert
+                  </option>
+                  {options.map(({ recipe, sale, available }) => {
+                    const selected = recipe.id === row.recipeId;
+                    const remaining = selected
+                      ? row.available
+                      : Math.max(0, available - (reserved.get(recipe.id) || 0));
+                    return (
+                      <option
+                        key={recipe.id}
+                        value={recipe.id}
+                        disabled={!selected && remaining === 0}
+                      >
+                        {recipe.name} · {sale.label} · {remaining} available
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <div className="form-row">
                 <label>
-                  Quantity ({row.sale.label}
-                  {row.units === 1 ? "" : "s"})
+                  Quantity{row.sale ? ` (${row.sale.label})` : ""}
                   <input
                     type="number"
                     min="1"
-                    max={Math.max(1, Math.floor(row.stock / row.sale.quantity))}
+                    max={row.available || undefined}
                     step="1"
                     value={row.units}
+                    disabled={!row.recipe}
                     onChange={(event) =>
-                      patchLine(row.id, { units: +event.target.value })
+                      patchLine(row.id, { units: event.target.value })
                     }
                     required
                   />
@@ -133,42 +149,39 @@ export function SaleFields({ data }) {
                   <input
                     type="number"
                     min="0"
-                    max={row.sale.salePrice * row.units}
                     step="0.01"
                     value={row.discount}
+                    disabled={!row.recipe}
                     onChange={(event) =>
-                      patchLine(row.id, { discount: +event.target.value })
+                      patchLine(row.id, { discount: event.target.value })
                     }
                   />
                 </label>
               </div>
-              <div className="sale-unit-summary">
-                <span>
-                  {row.quantity} portion{row.quantity === 1 ? "" : "s"}
-                </span>
-                <b>{money(row.totals.total)}</b>
-                <small>
-                  {row.stock} portions available · {money(row.sale.salePrice)}{" "}
-                  per {row.sale.label}
-                </small>
-              </div>
+              {row.recipe && (
+                <div className="sale-unit-summary">
+                  <span>
+                    {row.quantity} portion{row.quantity === 1 ? "" : "s"}
+                  </span>
+                  <b>{row.totals ? money(row.totals.total) : "—"}</b>
+                  <small>
+                    {money(row.sale.salePrice)} per {row.sale.label}
+                  </small>
+                </div>
+              )}
+              {row.recipe && row.error && (
+                <p className="error sale-line-error" role="status">
+                  {row.error}
+                </p>
+              )}
             </div>
           ))}
         </div>
         <button
           type="button"
           className="secondary sale-add-line"
-          onClick={() =>
-            setLines((current) => [
-              ...current,
-              {
-                id: crypto.randomUUID(),
-                recipeId: data.recipes[0]?.id || "",
-                units: 1,
-                discount: 0,
-              },
-            ])
-          }
+          disabled={!unusedStock || lines.some((line) => !line.recipeId)}
+          onClick={() => setLines((current) => [...current, newSaleLine()])}
         >
           <Plus size={16} /> Add another dessert
         </button>
@@ -200,29 +213,32 @@ export function SaleFields({ data }) {
           Added after discounts. Recipe selling prices are before customer sales
           tax. Use 0% for a sale with no tax.
         </p>
-        <div className="tax-breakdown sale-cart-total">
-          <dl>
-            <dt>
-              {rows.length} dessert type{rows.length === 1 ? "" : "s"}
-            </dt>
-            <dd>{money(totals.subtotal)}</dd>
-            <dt>Discount</dt>
-            <dd>−{money(totals.discount)}</dd>
-            <dt>Sales tax ({rate}%)</dt>
-            <dd>{money(totals.tax)}</dd>
-            <dt>Customer total</dt>
-            <dd>{money(totals.total)}</dd>
-          </dl>
+        {rateError && (
+          <p className="error" role="status">
+            {rateError}
+          </p>
+        )}
+        <div className="tax-breakdown sale-cart-total" aria-live="polite">
+          {totals ? (
+            <dl>
+              <dt>Subtotal</dt>
+              <dd>{money(totals.subtotal)}</dd>
+              <dt>Discount</dt>
+              <dd>−{money(totals.discount)}</dd>
+              <dt>Sales tax ({rate}%)</dt>
+              <dd>{money(totals.tax)}</dd>
+              <dt>Customer total</dt>
+              <dd>{money(totals.total)}</dd>
+            </dl>
+          ) : (
+            <p className="hint">
+              Complete the sale details to see the customer total.
+            </p>
+          )}
         </div>
       </section>
       <section className="sale-entry-section sale-entry-details">
-        <div className="sale-entry-heading">
-          <span>2</span>
-          <div>
-            <h3>Order details</h3>
-            <p>Label the sale and add the customer when useful.</p>
-          </div>
-        </div>
+        <h3>Order details</h3>
         {!!data.customers?.length && (
           <label>
             Customer book
@@ -234,7 +250,7 @@ export function SaleFields({ data }) {
                   (item) => item.id === event.target.value,
                 );
                 setCustomerId(customer?.id || "");
-                if (customer) setCustomerName(customer.name);
+                setCustomerName(customer?.name || "");
               }}
             >
               <option value="">New or walk-in customer</option>

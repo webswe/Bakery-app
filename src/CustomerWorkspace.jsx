@@ -4,8 +4,17 @@ import { localDate, saveQuote } from "./planning.js";
 import { money } from "./uiFormatters.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
 
-export default function CustomerWorkspace({ data, save, navigate }) {
-  const [editing, setEditing] = useState(null);
+export default function CustomerWorkspace({
+  data,
+  save,
+  navigate,
+  initialCustomerId,
+}) {
+  const [editing, setEditing] = useState(
+    () =>
+      data.customers.find((customer) => customer.id === initialCustomerId)
+        ?.id || null,
+  );
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query).toLocaleLowerCase();
   const [error, setError] = useState("");
@@ -23,6 +32,12 @@ export default function CustomerWorkspace({ data, save, navigate }) {
     [data.customers, deferredQuery],
   );
   const selected = data.customers.find((customer) => customer.id === editing);
+  function closeEditor() {
+    setEditing(null);
+    setError("");
+    if (initialCustomerId) navigate("Customers");
+  }
+
   const submit = (event) => {
     event.preventDefault();
     try {
@@ -32,9 +47,8 @@ export default function CustomerWorkspace({ data, save, navigate }) {
         editing,
       );
       if (save(next) !== false) {
-        setEditing(null);
         event.currentTarget.reset();
-        setError("");
+        closeEditor();
       }
     } catch (e) {
       setError(e.message);
@@ -105,7 +119,7 @@ export default function CustomerWorkspace({ data, save, navigate }) {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setEditing(null)}
+                  onClick={closeEditor}
                 >
                   Cancel
                 </button>

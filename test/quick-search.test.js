@@ -52,3 +52,25 @@ test("Quick Search keeps valid unique recent pages and caps matching results", (
   );
   assert.equal(quickSearchResults(index, "marzipan").length, 12);
 });
+
+test("Quick Search ranks a named record ahead of partial matches and preserves its ID", () => {
+  const index = buildQuickSearchIndex({
+    recipes: [
+      ...Array.from({ length: 20 }, (_, i) => ({
+        id: `recipe-${i}`,
+        name: `Vanilla icing batch ${i}`,
+      })),
+      { id: "exact", name: "Vanilla icing", yield: 12 },
+    ],
+    items: [{ id: "pink", type: "packaging", name: "Pink dessert box" }],
+  });
+  const first = quickSearchResults(index, "vanilla icing")[0];
+  assert.equal(first.action, "recipe");
+  assert.equal(first.recordId, "exact");
+  const packaging = quickSearchResults(
+    index,
+    normalizeQuickQuery("bOx   piNk"),
+  )[0];
+  assert.equal(packaging.action, "item");
+  assert.equal(packaging.recordId, "pink");
+});

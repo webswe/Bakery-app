@@ -1010,7 +1010,8 @@
     gap: 8px;
   }
 
-  .recipe-materials-heading h3 {
+  .recipe-materials-heading h3,
+  .sale-entry-section > h3 {
     margin: 0;
     color: var(--interface-ink);
     font-family: var(--font-ui);

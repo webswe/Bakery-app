@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useState } from "react";
+import React, { useDeferredValue, useId, useMemo, useState } from "react";
 import { createOrder, updateOrder } from "./business.js";
 import { orderPaid } from "./paymentLedger.js";
 import { buildPickupQueue, pickupIsDue } from "./pickupQueue.js";
@@ -171,114 +171,124 @@ function AcceptQuote({ data, act, navigate, initialQuoteId }) {
     () => initial?.requestedPickupDate || localDate(),
   );
   const [deposit, setDeposit] = useState(0);
-  const [acceptedOrderId, setAcceptedOrderId] = useState("");
+  const depositErrorId = useId();
+  const selected = available.find((quote) => quote.id === quoteId);
+  const total = Number(selected?.snapshot?.total);
+  const amount = Number(deposit);
+  const validDeposit =
+    deposit !== "" && Number.isFinite(amount) && amount >= 0 && amount <= total;
+  const depositError =
+    selected && deposit !== "" && !validDeposit
+      ? `Enter a deposit between ${money(0)} and ${money(total)}.`
+      : "";
   return (
-    <>
-      <details
-        className="panel planning-form order-intake-panel"
-        open={Boolean(initial) || undefined}
-      >
-        <summary>Accept a saved quote</summary>
-        {available.length ? (
-          <>
-            <p className="hint">
-              Accept a quote to create the order and link its production task.
-            </p>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                let newOrderId;
-                if (
-                  act(() => {
-                    const next = createOrder(data, {
-                      quoteId,
-                      pickupDate,
-                      deposit,
-                    });
-                    newOrderId = next.orders.at(-1).id;
-                    return next;
-                  })
-                ) {
-                  setAcceptedOrderId(newOrderId);
-                  setDeposit(0);
-                  setQuote("");
-                  setDate(localDate());
-                }
-              }}
-            >
-              <label>
-                Saved quote
-                <select
-                  required
-                  value={quoteId}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setQuote(id);
-                    setDate(
-                      available.find((quote) => quote.id === id)
-                        ?.requestedPickupDate || localDate(),
-                    );
-                    setAcceptedOrderId("");
-                  }}
-                >
-                  <option value="">Choose a quote</option>
-                  {available.map((quote) => (
-                    <option key={quote.id} value={quote.id}>
-                      {quote.customer || "Customer"} ·{" "}
-                      {quote.snapshot.recipeName} ·{" "}
-                      {money(quote.snapshot.total)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="form-row">
-                <label>
-                  Pickup date
-                  <input
-                    required
-                    type="date"
-                    value={pickupDate}
-                    onChange={(event) => setDate(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Deposit received ($)
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={deposit}
-                    onChange={(event) => setDeposit(event.target.value)}
-                  />
-                </label>
-              </div>
-              <button className="primary" disabled={!quoteId}>
-                Accept quote & plan production
-              </button>
-            </form>
-          </>
-        ) : (
-          <p className="hint">There are no quotes waiting to be accepted.</p>
-        )}
-        <button className="text-button" onClick={() => navigate("Quotes")}>
-          Create a quote
-        </button>
-      </details>
-      {acceptedOrderId && (
-        <div className="planning-actions">
-          <p className="positive" role="status">
-            Order and production task created.
+    <details
+      className="panel planning-form order-intake-panel"
+      open={Boolean(initial) || undefined}
+    >
+      <summary>Accept a saved quote</summary>
+      {available.length ? (
+        <>
+          <p className="hint">
+            Accept a quote to create the order and link its production task.
           </p>
-          <button
-            className="secondary"
-            onClick={() => navigate("Orders", { orderId: acceptedOrderId })}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!selected || !validDeposit) return;
+              let newOrderId;
+              if (
+                act(() => {
+                  const next = createOrder(data, {
+                    quoteId,
+                    pickupDate,
+                    deposit,
+                  });
+                  newOrderId = next.orders.at(-1).id;
+                  return next;
+                })
+              )
+                navigate("Orders", { orderId: newOrderId });
+            }}
           >
-            View order
-          </button>
-        </div>
+            <label>
+              Saved quote
+              <select
+                required
+                value={quoteId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setQuote(id);
+                  setDate(
+                    available.find((quote) => quote.id === id)
+                      ?.requestedPickupDate || localDate(),
+                  );
+                  setDeposit(0);
+                }}
+              >
+                <option value="">Choose a quote</option>
+                {available.map((quote) => (
+                  <option key={quote.id} value={quote.id}>
+                    {quote.customer || "Customer"} · {quote.snapshot.recipeName}{" "}
+                    · {money(quote.snapshot.total)}
+                    {(quote.quoteNumber || quote.date) &&
+                      ` · ${quote.quoteNumber || quote.date}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="form-row">
+              <label>
+                Pickup date
+                <input
+                  required
+                  type="date"
+                  value={pickupDate}
+                  onChange={(event) => setDate(event.target.value)}
+                />
+              </label>
+              <label>
+                Deposit received ($)
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  max={Number.isFinite(total) ? total : undefined}
+                  value={deposit}
+                  aria-invalid={Boolean(depositError)}
+                  aria-describedby={depositError ? depositErrorId : undefined}
+                  onChange={(event) => setDeposit(event.target.value)}
+                />
+              </label>
+            </div>
+            {depositError && (
+              <p id={depositErrorId} className="error" role="alert">
+                {depositError}
+              </p>
+            )}
+            {selected && (
+              <div className="tax-breakdown" role="status">
+                <dl>
+                  <dt>Quote total</dt>
+                  <dd>{money(total)}</dd>
+                  <dt>Balance after deposit</dt>
+                  <dd>{validDeposit ? money(total - amount) : "—"}</dd>
+                </dl>
+              </div>
+            )}
+            <button className="primary" disabled={!selected || !validDeposit}>
+              Accept quote & plan production
+            </button>
+          </form>
+        </>
+      ) : (
+        <p className="hint">There are no quotes waiting to be accepted.</p>
       )}
-    </>
+      <button className="text-button" onClick={() => navigate("Quotes")}>
+        Create a quote
+      </button>
+    </details>
   );
 }
 
