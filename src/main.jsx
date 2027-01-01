@@ -102,6 +102,7 @@ import {
 import { lineCost } from "./costing.js";
 import { localDay, money } from "./uiFormatters.js";
 import AppErrorBoundary from "./AppErrorBoundary.jsx";
+import { handleDialogKey } from "./dialogKeyboard.js";
 import { readWorkspaceLock, workspaceLockKey } from "./security.js";
 import { ItemFields, RecipeFields } from "./CatalogEditorFields.jsx";
 import LockScreen from "./WorkspaceLockScreen.jsx";
@@ -137,15 +138,20 @@ const nonTextInputTypes = new Set([
   "button",
   "checkbox",
   "color",
+  "date",
+  "datetime-local",
   "file",
   "image",
+  "month",
   "radio",
   "range",
   "reset",
   "submit",
+  "time",
+  "week",
 ]);
 function recoverTextFieldFocus(event) {
-  if (event.button !== 0) return;
+  if (event.pointerType !== "mouse" || event.button !== 0) return;
   const field = event.target.closest?.(
     "input, textarea, [contenteditable='true']",
   );
@@ -272,6 +278,8 @@ function App() {
   );
   const quickNav = useRef(null);
   const modalForm = useRef(null);
+  const modalDialog = useRef(null);
+  const returnFocus = useRef(null);
   const backupRequest = useRef(null);
   const [route, setRoute] = useState(() => readRoute(window.location.hash));
   const { page, context: routeContext } = route;
@@ -546,6 +554,7 @@ function App() {
     });
   }
   function open(type, value) {
+    returnFocus.current = document.activeElement;
     setError("");
     const draft = ["item", "recipe", "expense"].includes(type)
       ? readWorkspaceDraft(localStorage, modalDraftKey(type, value))
@@ -636,12 +645,16 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!modal) return;
-    const previous = document.activeElement;
-    document.querySelector(".modal button")?.focus();
-    return () => {
-      if (previous?.isConnected) previous.focus();
-    };
+    if (modal) {
+      modalDialog.current?.querySelector("button")?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      const previous = returnFocus.current;
+      returnFocus.current = null;
+      const fallback = document.getElementById("workspace-title");
+      (previous.isConnected && previous !== document.body ? previous : fallback)?.focus({
+        preventScroll: true,
+      });
+    }
   }, [modal]);
   const monthActivity = useMemo(
     () =>
@@ -776,6 +789,7 @@ function App() {
   }
   if (locked && lockConfig)
     return <LockScreen config={lockConfig} onUnlock={() => setLocked(false)} />;
+  const dialogOpen = Boolean(modal || showTutorial);
   return (
     <div
       className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
@@ -783,6 +797,7 @@ function App() {
     >
       <a
         className="skip-link"
+        inert={dialogOpen}
         href="#workspace-title"
         onClick={(event) => {
           event.preventDefault();
@@ -791,7 +806,7 @@ function App() {
       >
         Skip to workspace content
       </a>
-      <aside aria-label="Bakery Ledger">
+      <aside aria-label="Bakery Ledger" inert={dialogOpen}>
         <div className="sidebar-brand-row">
           <a
             className="brand"
@@ -875,7 +890,7 @@ function App() {
           </div>
         </div>
       </aside>
-      <main>
+      <main inert={dialogOpen}>
         <header className="app-toolbar">
           <QuickSearch
             ref={quickNav}
@@ -1369,6 +1384,7 @@ function App() {
       </main>
       <UndoToast
         value={undo}
+        inert={dialogOpen}
         onUndo={() => {
           if (undo?.after === currentWorkspace.current) save(undo.previous);
           else setUndo(null);
@@ -1382,23 +1398,9 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") closeModal();
-              if (e.key === "Tab") {
-                const nodes = e.currentTarget.querySelectorAll(
-                  "button:not(:disabled), input:not([hidden]), select, textarea",
-                );
-                const first = nodes[0],
-                  last = nodes[nodes.length - 1];
-                if (e.shiftKey && document.activeElement === first) {
-                  e.preventDefault();
-                  last?.focus();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                  e.preventDefault();
-                  first?.focus();
-                }
-              }
-            }}
+            ref={modalDialog}
+            tabIndex={-1}
+            onKeyDown={(event) => handleDialogKey(event, closeModal)}
           >
             <div className="panel-heading">
               <h2 id="modal-title">
@@ -1530,8 +1532,12 @@ function App() {
                 ) : (
                   <ExpenseFields expense={modal.value} />
                 )}
-                {error && <div className="error">{error}</div>}
               </div>
+              {error && (
+                <div className="error modal-error" role="alert">
+                  {error}
+                </div>
+              )}
               <div className="modal-actions">
                 {modal.type === "item" && modal.value?.id && (
                   <button
@@ -1560,7 +1566,7 @@ function App() {
       {showTutorial && (
         <GuidedTutorial navigate={navigate} onClose={closeTutorial} />
       )}
-      {showBackToTop && (
+      {showBackToTop && !dialogOpen && (
         <button
           className="back-to-top no-print"
           aria-label="Back to top"

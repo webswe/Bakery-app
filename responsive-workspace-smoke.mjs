@@ -52,6 +52,56 @@ try {
     }
   }
   console.log("WORKSPACE_AUDIT", JSON.stringify({ pages: Object.keys(pages).length, widths, failures, overflow, errors: [...errors] }));
+  assert.deepEqual(failures, []);
+  assert.deepEqual(overflow, []);
+  assert.deepEqual([...errors], []);
+
+  current = "Recipe dialog";
+  await page.setViewportSize({ width: 390, height: 540 });
+  await page.goto(url + "/#page=Recipes");
+  const newRecipe = page.locator(".page-actions").getByRole("button", { name: "New recipe", exact: true });
+  await newRecipe.click();
+  const dialog = page.getByRole("dialog");
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  const save = dialog.getByRole("button", { name: "Save recipe", exact: true });
+  await close.focus();
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await save.evaluate((node) => node === document.activeElement), true);
+  await page.keyboard.press("Tab");
+  assert.equal(await close.evaluate((node) => node === document.activeElement), true);
+  await page.locator(".page-actions button.primary").evaluate((node) => node.focus());
+  assert.equal(await close.evaluate((node) => node === document.activeElement), true);
+
+  const addIngredient = dialog.getByRole("button", { name: "Add new ingredient", exact: true });
+  await addIngredient.click();
+  const entry = dialog.getByRole("region", { name: "New ingredient", exact: true });
+  await entry.getByLabel("Ingredient name").press("Escape");
+  await entry.waitFor({ state: "hidden" });
+  assert.equal(await addIngredient.evaluate((node) => node === document.activeElement), true);
+
+  await dialog.getByLabel("Recipe name", { exact: true }).fill("Responsive bakery test");
+  await save.click();
+  await dialog.getByRole("alert").getByText("Add at least one ingredient or packaging item.").waitFor();
+  const errorsPanel = await dialog.getByRole("alert").boundingBox();
+  assert.ok(errorsPanel.y + errorsPanel.height < 540);
+  page.once("dialog", (confirm) => confirm.accept());
+  await dialog.getByLabel("Recipe name", { exact: true }).press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "New recipe");
+
+  current = "Short viewport search";
+  await page.setViewportSize({ width: 390, height: 400 });
+  const search = page.getByRole("combobox", { name: /Search pages and records/ });
+  await search.fill("stock");
+  const results = page.getByRole("listbox", { name: "Search suggestions" });
+  await results.waitFor();
+  const box = await results.boundingBox();
+  assert.ok(box.y < 400 && box.y + Math.min(box.height, 32) <= 400);
+  await search.press("Escape");
+  await results.waitFor({ state: "hidden" });
+
+  assert.deepEqual([...errors], []);
+  console.log("Verified dialog focus, nested Escape, visible validation, and short-viewport search.");
 } finally {
   await browser?.close();
   server.kill();

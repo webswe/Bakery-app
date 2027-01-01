@@ -427,7 +427,16 @@ function RecipeIngredientForm({
   }
 
   return (
-    <section className="conversion-box" aria-label="New ingredient">
+    <section
+      className="conversion-box"
+      aria-label="New ingredient"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
       {/* Keep ingredient and recipe validation independent in the same editor. */}
       {createPortal(<form id={formId} onSubmit={submit} />, document.body)}
       <h3>New ingredient</h3>

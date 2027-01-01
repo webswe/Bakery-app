@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { handleDialogKey } from "./dialogKeyboard.js";
 
 const tutorialSteps = [
   {
@@ -92,9 +93,7 @@ export function GuidedTutorial({ navigate, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="tutorial-title"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
+        onKeyDown={(event) => handleDialogKey(event, onClose)}
       >
         <div
           className="tutorial-progress"
