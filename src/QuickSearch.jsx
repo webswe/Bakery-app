@@ -55,8 +55,16 @@ const QuickSearch = forwardRef(function QuickSearch(
   }, [open]);
 
   const choose = (result) => {
-    if (result.action) openAction(result.action);
-    else navigate(result.page, result.context || {});
+    if ("recordId" in result) {
+      const records = result.action === "recipe" ? recipes : items;
+      const record = result.recordId && records.find((entry) => entry.id === result.recordId);
+      if (record) openAction(result.action, record);
+      else navigate(result.page);
+    } else if (result.action) {
+      openAction(result.action);
+    } else {
+      navigate(result.page, result.context || {});
+    }
     setQuery("");
     setActive(0);
     setOpen(false);

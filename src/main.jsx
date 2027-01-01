@@ -286,6 +286,7 @@ function App() {
   const routeKey = routeHash(page, routeContext);
   const [modal, setModal] = useState(null),
     [modalDirty, setModalDirty] = useState(false),
+    [saleReady, setSaleReady] = useState(false),
     [modalDraftSaved, setModalDraftSaved] = useState(null),
     [error, setError] = useState(""),
     [month, setMonth] = useState(today().slice(0, 7));
@@ -555,6 +556,7 @@ function App() {
   }
   function open(type, value) {
     returnFocus.current = document.activeElement;
+    if (type === "sale") setSaleReady(false);
     setError("");
     const draft = ["item", "recipe", "expense"].includes(type)
       ? readWorkspaceDraft(localStorage, modalDraftKey(type, value))
@@ -1049,7 +1051,13 @@ function App() {
               />
             </Suspense>
           ) : page === "Customers" ? (
-            <CustomerWorkspace data={data} save={save} navigate={navigate} />
+            <CustomerWorkspace
+              key={routeKey}
+              data={data}
+              save={save}
+              navigate={navigate}
+              initialCustomerId={routeContext.customerId}
+            />
           ) : page === "Documents" ? (
             <DocumentWorkspace data={data} context={routeContext} />
           ) : page === "Batch traceability" ? (
@@ -1533,7 +1541,11 @@ function App() {
                     }
                   />
                 ) : modal.type === "sale" ? (
-                  <SaleFields data={data} />
+                  <SaleFields
+                    data={data}
+                    navigate={navigate}
+                    onValidityChange={setSaleReady}
+                  />
                 ) : (
                   <ExpenseFields expense={modal.value} />
                 )}
@@ -1560,7 +1572,11 @@ function App() {
                 >
                   Cancel
                 </button>
-                <button className="primary" type="submit">
+                <button
+                  className="primary"
+                  type="submit"
+                  disabled={modal.type === "sale" && !saleReady}
+                >
                   Save {modal.type === "item" ? "item" : modal.type}
                 </button>
               </div>

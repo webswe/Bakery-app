@@ -40,6 +40,7 @@ export function normalizeQuickQuery(value) {
     .trim()
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
+    .replace(/\s+/g, " ")
     .toLocaleLowerCase();
 }
 
@@ -57,12 +58,16 @@ export function buildQuickSearchIndex({
       label: recipe.name,
       detail: `${recipe.category || "Recipe"} · ${recipe.yield} portions`,
       page: "Recipes",
+      action: "recipe",
+      recordId: recipe.id,
     })),
     ...items.map((item) => ({
       type: item.type === "packaging" ? "Packaging" : "Ingredient",
       label: item.name,
       detail: `${item.stock || 0} ${item.unit} on hand`,
       page: item.type === "packaging" ? "Packaging" : "Ingredients",
+      action: "item",
+      recordId: item.id,
     })),
     ...customers.map((customer) => ({
       type: "Customer",
@@ -83,11 +88,23 @@ export function buildQuickSearchIndex({
         .join(" · "),
       page: "Orders",
       context: { orderId: order.id },
+      reference: order.orderNumber,
     })),
   ].map((row) => ({
     ...row,
+    searchLabel: normalizeQuickQuery(row.label || ""),
+    searchReference: normalizeQuickQuery(row.reference || ""),
     searchable: normalizeQuickQuery(`${row.type} ${row.label} ${row.detail}`),
   }));
+}
+
+function matchRank(row, needle, words) {
+  if (row.searchLabel === needle || row.searchReference === needle) return 0;
+  if (row.searchLabel.startsWith(needle)) return 1;
+  if (row.searchLabel.includes(needle)) return 2;
+  if (words.every((word) => row.searchLabel.includes(word))) return 3;
+  if (words.every((word) => row.searchable.includes(word))) return 4;
+  return -1;
 }
 
 export function quickSearchResults(index, needle, recentPages = []) {
@@ -102,10 +119,12 @@ export function quickSearchResults(index, needle, recentPages = []) {
     ].slice(0, 10);
   }
 
-  const results = [];
+  const words = needle.split(" ");
+  const limit = 12;
+  const ranked = [[], [], [], [], []];
   for (const row of index) {
-    if (row.searchable.includes(needle)) results.push(row);
-    if (results.length >= 12) break;
+    const rank = matchRank(row, needle, words);
+    if (rank >= 0 && ranked[rank].length < limit) ranked[rank].push(row);
   }
-  return results;
+  return ranked.flat().slice(0, limit);
 }
