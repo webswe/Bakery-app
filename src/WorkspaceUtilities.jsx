@@ -186,7 +186,7 @@ export function PinnedShortcuts({ pinned, recent, navigate, onUnpin }) {
   );
 }
 
-export function UndoToast({ value, onUndo, onClose }) {
+export function UndoToast({ value, inert, onUndo, onClose }) {
   useEffect(() => {
     if (!value) return undefined;
     const timer = setTimeout(onClose, 8000);
@@ -194,7 +194,7 @@ export function UndoToast({ value, onUndo, onClose }) {
   }, [value, onClose]);
   if (!value) return null;
   return (
-    <div className="undo-toast" role="status">
+    <div className="undo-toast" role="status" inert={inert}>
       <span>{value.message}</span>
       <button onClick={onUndo}>
         <RotateCcw size={15} />
