@@ -34,7 +34,11 @@ export function SaleFields({ data, navigate, onValidityChange }) {
     [customerName, setCustomerName] = useState(""),
     [orderType, setOrderType] = useState("Walk-in sale"),
     [paymentStatus, setPaymentStatus] = useState("paid");
-  const { rows, reserved, totals, rateError } = reviewSaleCart(options, lines, rate);
+  const { rows, reserved, totals, rateError } = reviewSaleCart(
+    options,
+    lines,
+    rate,
+  );
   const ready = Boolean(totals);
   const unusedStock = options.some(
     (option) => option.available > (reserved.get(option.recipe.id) || 0),
@@ -50,7 +54,9 @@ export function SaleFields({ data, navigate, onValidityChange }) {
   if (!firstAvailable)
     return (
       <div className="panel empty">
-        <h3>{options.length ? "No desserts ready to sell" : "Add a recipe first"}</h3>
+        <h3>
+          {options.length ? "No desserts ready to sell" : "Add a recipe first"}
+        </h3>
         <p>
           {options.length
             ? "Record a completed batch to add finished stock."
@@ -101,7 +107,9 @@ export function SaleFields({ data, navigate, onValidityChange }) {
                   }
                   required
                 >
-                  <option value="" disabled>Choose a dessert</option>
+                  <option value="" disabled>
+                    Choose a dessert
+                  </option>
                   {options.map(({ recipe, sale, available }) => {
                     const selected = recipe.id === row.recipeId;
                     const remaining = selected
@@ -161,7 +169,9 @@ export function SaleFields({ data, navigate, onValidityChange }) {
                 </div>
               )}
               {row.recipe && row.error && (
-                <p className="error sale-line-error" role="status">{row.error}</p>
+                <p className="error sale-line-error" role="status">
+                  {row.error}
+                </p>
               )}
             </div>
           ))}
@@ -202,7 +212,11 @@ export function SaleFields({ data, navigate, onValidityChange }) {
           Added after discounts. Recipe selling prices are before customer sales
           tax. Use 0% for a sale with no tax.
         </p>
-        {rateError && <p className="error" role="status">{rateError}</p>}
+        {rateError && (
+          <p className="error" role="status">
+            {rateError}
+          </p>
+        )}
         <div className="tax-breakdown sale-cart-total" aria-live="polite">
           {totals ? (
             <dl>
@@ -216,7 +230,9 @@ export function SaleFields({ data, navigate, onValidityChange }) {
               <dd>{money(totals.total)}</dd>
             </dl>
           ) : (
-            <p className="hint">Complete the sale details to see the customer total.</p>
+            <p className="hint">
+              Complete the sale details to see the customer total.
+            </p>
           )}
         </div>
       </section>

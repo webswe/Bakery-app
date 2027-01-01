@@ -42,7 +42,8 @@ export function reviewSaleCart(options, lines, rate) {
     );
     const quantity = units * choice.sale.quantity;
     const row = { ...line, ...choice, available, quantity };
-    if (!units) return { ...row, error: "Enter a whole quantity of 1 or more." };
+    if (!units)
+      return { ...row, error: "Enter a whole quantity of 1 or more." };
     if (units > available)
       return {
         ...row,
@@ -66,16 +67,17 @@ export function reviewSaleCart(options, lines, rate) {
     }
   });
 
-  const totals = rows.length && rows.every((row) => row.totals)
-    ? rows.reduce(
-        (sum, { totals }) => ({
-          subtotal: sum.subtotal + totals.subtotal,
-          discount: sum.discount + totals.discount,
-          tax: sum.tax + totals.tax,
-          total: sum.total + totals.total,
-        }),
-        { subtotal: 0, discount: 0, tax: 0, total: 0 },
-      )
-    : null;
+  const totals =
+    rows.length && rows.every((row) => row.totals)
+      ? rows.reduce(
+          (sum, { totals }) => ({
+            subtotal: sum.subtotal + totals.subtotal,
+            discount: sum.discount + totals.discount,
+            tax: sum.tax + totals.tax,
+            total: sum.total + totals.total,
+          }),
+          { subtotal: 0, discount: 0, tax: 0, total: 0 },
+        )
+      : null;
   return { reserved, rows, totals, rateError };
 }

@@ -229,9 +229,8 @@ function AcceptQuote({ data, act, navigate, initialQuoteId }) {
                 <option value="">Choose a quote</option>
                 {available.map((quote) => (
                   <option key={quote.id} value={quote.id}>
-                    {quote.customer || "Customer"} ·{" "}
-                    {quote.snapshot.recipeName} ·{" "}
-                    {money(quote.snapshot.total)}
+                    {quote.customer || "Customer"} · {quote.snapshot.recipeName}{" "}
+                    · {money(quote.snapshot.total)}
                     {(quote.quoteNumber || quote.date) &&
                       ` · ${quote.quoteNumber || quote.date}`}
                   </option>

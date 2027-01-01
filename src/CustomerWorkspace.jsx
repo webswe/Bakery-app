@@ -4,9 +4,16 @@ import { localDate, saveQuote } from "./planning.js";
 import { money } from "./uiFormatters.js";
 import { linkedPaymentTotal } from "./paymentLedger.js";
 
-export default function CustomerWorkspace({ data, save, navigate, initialCustomerId }) {
+export default function CustomerWorkspace({
+  data,
+  save,
+  navigate,
+  initialCustomerId,
+}) {
   const [editing, setEditing] = useState(
-    () => data.customers.find((customer) => customer.id === initialCustomerId)?.id || null,
+    () =>
+      data.customers.find((customer) => customer.id === initialCustomerId)
+        ?.id || null,
   );
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query).toLocaleLowerCase();

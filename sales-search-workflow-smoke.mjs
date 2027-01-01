@@ -41,7 +41,7 @@ try {
   await page.locator(".page-actions").getByRole("button", { name: "Record a sale" }).click();
   const dialog = page.getByRole("dialog", { name: "Record a sale" });
   const rows = dialog.locator(".sale-cart-line");
-  const dessert = (index) => rows.nth(index).getByLabel("Dessert", { exact: true });
+  const dessert = (index) => rows.nth(index).locator("select");
   const quantity = (index) => rows.nth(index).getByLabel(/Quantity/);
   const save = dialog.getByRole("button", { name: "Save sale", exact: true });
   assert.equal(await dessert(0).inputValue(), "cookies");
@@ -104,6 +104,21 @@ try {
   const order = await workspace();
   assert.equal(order.orders[0].paid, 15);
   assert.equal(order.productionPlans[0].orderId, order.orders[0].id);
+
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem("bakery-ledger-v1"));
+    data.products = {};
+    localStorage.setItem("bakery-ledger-v1", JSON.stringify(data));
+  });
+  await page.goto(origin + "/#page=Overview");
+  await page.reload();
+  await page.locator(".page-actions").getByRole("button", { name: "Record a sale" }).click();
+  await dialog.getByRole("heading", { name: "No desserts ready to sell" }).waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Save sale", exact: true }).isDisabled(), true);
+  await dialog.getByRole("button", { name: "Open Daily Planner", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "Daily planner", exact: true }).waitFor();
+
   assert.deepEqual(errors, []);
   console.log("Verified stock-aware sales, exact search record opening, and future pickup order creation.");
 } finally {

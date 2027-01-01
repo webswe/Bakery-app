@@ -67,7 +67,10 @@ test("Quick Search ranks a named record ahead of partial matches and preserves i
   const first = quickSearchResults(index, "vanilla icing")[0];
   assert.equal(first.action, "recipe");
   assert.equal(first.recordId, "exact");
-  const packaging = quickSearchResults(index, normalizeQuickQuery("bOx   piNk"))[0];
+  const packaging = quickSearchResults(
+    index,
+    normalizeQuickQuery("bOx   piNk"),
+  )[0];
   assert.equal(packaging.action, "item");
   assert.equal(packaging.recordId, "pink");
 });
