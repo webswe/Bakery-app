@@ -45,7 +45,7 @@ try {
   const quantity = (index) => rows.nth(index).getByLabel(/Quantity/);
   const save = dialog.getByRole("button", { name: "Save sale", exact: true });
   assert.equal(await dessert(0).inputValue(), "cookies");
-  assert.equal(await dessert(0).locator("option[value=cake]").isDisabled(), true);
+  assert.equal(await dessert(0).locator("option[value=cake]").evaluate((option) => option.disabled), true);
   await dialog.getByRole("button", { name: "Add another dessert" }).click();
   assert.equal(await dessert(1).inputValue(), "");
   await dessert(1).selectOption("cookies");
