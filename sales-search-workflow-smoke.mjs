@@ -117,7 +117,7 @@ try {
   assert.equal(await dialog.getByRole("button", { name: "Save sale", exact: true }).isDisabled(), true);
   await dialog.getByRole("button", { name: "Open Daily Planner", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("heading", { name: "Daily planner", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Production plan", exact: true }).waitFor();
 
   assert.deepEqual(errors, []);
   console.log("Verified stock-aware sales, exact search record opening, and future pickup order creation.");

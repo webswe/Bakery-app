@@ -98,6 +98,7 @@ export function SaleFields({ data, navigate, onValidityChange }) {
                 Dessert
                 <select
                   value={row.recipeId}
+                  autoFocus={index > 0 && !row.recipeId}
                   onChange={(event) =>
                     patchLine(row.id, {
                       recipeId: event.target.value,
